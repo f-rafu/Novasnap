@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Input;
 using Microsoft.Win32;
 using Novasnap.Model;
 using Novasnap.Sys;
@@ -155,15 +156,85 @@ namespace Novasnap.UI
                 S.NamePattern = string.IsNullOrWhiteSpace(v) ? new AppSettings().NamePattern : v;
                 changed();
             });
-            name.LostKeyboardFocus += (_, _) => name.Text = S.NamePattern;
-            var note = Ui.Note(Loc.T("save.nameNote"));
-            note.Margin = new Thickness(150, -4, 0, 8);
 
             Group(Loc.T("save.file"),
                 Fld(Loc.T("save.format"), format),
                 quality,
                 Fld(Loc.T("save.name"), name),
-                note);
+                TokenTable(name));
+        }
+
+        /// <summary>ファイル名に使える記号（<see cref="SavePaths.FileName"/> が置き換えるもの全部）と、意味の文字のキー</summary>
+        private static readonly (string Token, string Key)[] NameTokens =
+        {
+            ("{date}", "save.token.date"), ("{time}", "save.token.time"), ("{yyyy}", "save.token.year"),
+            ("{MM}", "save.token.month"), ("{dd}", "save.token.day"), ("{HH}", "save.token.hour"),
+            ("{mm}", "save.token.minute"), ("{ss}", "save.token.second"), ("{app}", "save.token.app"),
+        };
+
+        /// <summary>記号の説明の表。行を押すと、ファイル名の欄のカーソルの位置に記号が入る</summary>
+        private StackPanel TokenTable(TextBox name)
+        {
+            const string RowTag = "name-token";
+            var now = DateTime.Now;
+            var table = new StackPanel { Margin = new Thickness(150, -4, 0, 4) };
+
+            // 欄を一度も触っていない時は、末尾に足す
+            bool touched = false;
+            name.GotKeyboardFocus += (_, _) => touched = true;
+            // 空にした欄を既定に戻すのは、欄と表の外に出た時（戻してから記号が入ると、空から組み立てられない）
+            void Restore(object _, KeyboardFocusChangedEventArgs e)
+            {
+                if (e.NewFocus is FrameworkElement { Tag: RowTag }) return;
+                name.Text = S.NamePattern;
+            }
+            name.LostKeyboardFocus += Restore;
+            table.LostKeyboardFocus += Restore;
+
+            static Grid Cells(TextBlock token, TextBlock meaning, TextBlock example)
+            {
+                var g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
+                meaning.TextWrapping = TextWrapping.Wrap;
+                meaning.TextTrimming = TextTrimming.None;
+                meaning.Margin = new Thickness(0, 0, 8, 0);
+                g.Children.Add(token);
+                Grid.SetColumn(meaning, 1);
+                g.Children.Add(meaning);
+                Grid.SetColumn(example, 2);
+                g.Children.Add(example);
+                return g;
+            }
+
+            table.Children.Add(Ui.Note(Loc.T("save.nameNote")));
+            var head = Cells(Ui.Text(Loc.T("save.tokenCol"), "Text3", 11), Ui.Text(Loc.T("save.meaningCol"), "Text3", 11), Ui.Text(Loc.T("save.exampleCol"), "Text3", 11));
+            head.Margin = new Thickness(9, 0, 9, 3);   // 行の枠と余白の分
+            table.Children.Add(head);
+
+            foreach (var (token, key) in NameTokens)
+            {
+                var meaning = Loc.T(key);
+                var example = SavePaths.FileName(token, now, SampleApp, S.MainFolder);
+                var row = new Button
+                {
+                    Content = Cells(Ui.Text(token, "Text", 12, num: true), Ui.Text(meaning, "Text", 12), Ui.Text(example, "Text2", 12, num: true)),
+                    Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 0, 3), Tag = RowTag,
+                };
+                row.SetResourceReference(StyleProperty, "RowButton");
+                Ui.AutomationName(row, $"{token} {meaning} {example}");
+                row.Click += (_, _) =>
+                {
+                    if (!touched) name.Select(name.Text.Length, 0);
+                    touched = true;
+                    name.SelectedText = token;
+                    name.Select(name.SelectionStart + token.Length, 0);
+                };
+                table.Children.Add(row);
+            }
+            table.Children.Add(Ui.Note(Loc.T("save.nameRules")));
+            return table;
         }
 
         // =====================================================================
@@ -246,7 +317,6 @@ namespace Novasnap.UI
             Group(Loc.T("pinset.group"),
                 SliderRow(Loc.T("pinset.opacity"), 20, 100, S.PinOpacity, new AppSettings().PinOpacity, v => { S.PinOpacity = v; Touch(); }),
                 Sw(Loc.T("pinset.border"), S.PinBorder, v => { S.PinBorder = v; Touch(); }),
-                Sw(Loc.T("pinset.doubleClick"), S.PinDoubleClickClose, v => { S.PinDoubleClickClose = v; Touch(); }),
                 Ui.Note(Loc.T("pinset.help")));
 
             Group(Loc.T("pinset.open"), Buttons(

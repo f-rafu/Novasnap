@@ -11,7 +11,7 @@ public sealed class HotkeyMatcherTests
     private static readonly KeyVerdict Pass = new(null, false);
     private static readonly KeyVerdict Hide = new(null, true);
 
-    private static HotkeyMatcher Matcher(bool block = false)
+    private static HotkeyMatcher Matcher()
     {
         var m = new HotkeyMatcher();
         m.Set(new HotkeyBinding[]
@@ -19,7 +19,7 @@ public sealed class HotkeyMatcherTests
             new(new Chord(0, PrtSc), "capture", true),
             new(new Chord(Shift, PrtSc), "full", false),
             new(new Chord(Ctrl, A), "pin", false),
-        }, block);
+        });
         return m;
     }
 
@@ -80,23 +80,6 @@ public sealed class HotkeyMatcherTests
         Assert.Equal(new KeyVerdict("full", false), m.Up(PrtSc, Shift));
         // ほかのキーは離しだけでは動かない
         Assert.Equal(Pass, m.Up(A, Ctrl));
-    }
-
-    [Fact]
-    public void BlockPrintScreen()
-    {
-        var m = Matcher(block: true);
-        // 割り当ての無い組み合わせも渡さない
-        Assert.Equal(Hide, m.Down(PrtSc, Alt, 0));
-        Assert.Equal(Hide, m.Down(PrtSc, Alt, 30));
-        Assert.Equal(Hide, m.Up(PrtSc, Alt));
-        Assert.Equal(Hide, m.Up(PrtSc, Ctrl));
-        // Swallow でない割り当ても渡さない
-        Assert.Equal(new KeyVerdict("full", true), m.Down(PrtSc, Shift, 100));
-        Assert.Equal(Hide, m.Up(PrtSc, Shift));
-        // ほかのキーは関係ない
-        Assert.Equal(Pass, m.Down(B, 0, 200));
-        Assert.Equal(Pass, m.Up(B, 0));
     }
 
     [Fact]

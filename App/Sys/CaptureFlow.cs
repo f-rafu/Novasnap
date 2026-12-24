@@ -82,7 +82,11 @@ namespace Novasnap.Sys
                 if (shot.Crop(r) is not { } image) return;
                 if (pick.Path is { Length: > 2 } path)
                     image = ImageIo.Mask(image, path.Select(p => new Point(p.X - r.X, p.Y - r.Y)).ToArray());
-                if (pin) PinWindow.Open(image, r.Location);
+                if (pin)
+                {
+                    Sound.Play(S);
+                    PinWindow.Open(image, r.Location);
+                }
                 else
                 {
                     var app = mode switch
@@ -99,6 +103,7 @@ namespace Novasnap.Sys
 
         private static async Task OutputAsync(Shot shot, BitmapSource image, string? app, D.Rectangle from)
         {
+            Sound.Play(S);
             if (string.IsNullOrWhiteSpace(app)) app = null;
             var folder = SavePaths.Folder(S, shot.Time, app);
             var name = SavePaths.FileName(S.NamePattern, shot.Time, app, S.MainFolder);

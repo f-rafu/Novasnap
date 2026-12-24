@@ -18,6 +18,13 @@ namespace Novasnap.Model
         public static readonly string[] All = { Capture, Full, Window, Pin };
     }
 
+    /// <summary>撮影の効果音（shutter〜chime は内蔵の音、custom は自分の音声ファイル）</summary>
+    public static class Sounds
+    {
+        public const string Shutter = "shutter", Click = "click", Pop = "pop", Beep = "beep", Chime = "chime", Custom = "custom", None = "none";
+        public static readonly string[] All = { Shutter, Click, Pop, Beep, Chime, Custom, None };
+    }
+
     public sealed class Hotkey
     {
         /// <summary>"Ctrl+Shift+A" の形。空なら使わない</summary>
@@ -39,8 +46,6 @@ namespace Novasnap.Model
         public Hotkey HotkeyFull { get; set; } = new() { Keys = "Shift+PrintScreen" };
         public Hotkey HotkeyWindow { get; set; } = new() { Keys = "" };
         public Hotkey HotkeyPin { get; set; } = new() { Keys = "Ctrl+PrintScreen" };
-        /// <summary>PrtSc を修飾キーとの組み合わせも含めて、ほかのアプリに一切渡さない</summary>
-        public bool BlockPrintScreen { get; set; }
 
         public Hotkey Of(string action) => action switch
         {
@@ -58,6 +63,13 @@ namespace Novasnap.Model
         public bool CopyToClipboard { get; set; } = true;
         /// <summary>全画面の範囲: all = すべての画面 / cursor = カーソルのある画面</summary>
         public string FullScope { get; set; } = "all";
+
+        // ---- 効果音 ----
+        public string CaptureSound { get; set; } = Sounds.Shutter;
+        /// <summary>CaptureSound が custom の時に鳴らす音声ファイル</summary>
+        public string CaptureSoundFile { get; set; } = "";
+        /// <summary>0〜100（%）</summary>
+        public int CaptureSoundVolume { get; set; } = 60;
 
         // ---- 撮影中の簡易パネル ----
         /// <summary>top / bottom / left / right</summary>
@@ -104,8 +116,6 @@ namespace Novasnap.Model
         // ---- 参考表示 ----
         public int PinOpacity { get; set; } = 100;
         public bool PinBorder { get; set; } = true;
-        /// <summary>ダブルクリックで閉じる</summary>
-        public bool PinDoubleClickClose { get; set; } = true;
 
         // ---- 見た目 ----
         public string BaseMode { get; set; } = "dark";
@@ -144,6 +154,9 @@ namespace Novasnap.Model
             if (!Modes.All.Contains(LastMode)) LastMode = Modes.Rect;
             if (Format is not ("png" or "jpg" or "bmp")) Format = "png";
             if (FullScope is not ("all" or "cursor")) FullScope = "all";
+            if (!Sounds.All.Contains(CaptureSound)) CaptureSound = Sounds.Shutter;
+            CaptureSoundFile ??= "";
+            CaptureSoundVolume = System.Math.Clamp(CaptureSoundVolume, 0, 100);
             if (BarPosition is not ("top" or "bottom" or "left" or "right")) BarPosition = "top";
             if (ToastPosition is not ("tl" or "tr" or "bl" or "br")) ToastPosition = "br";
             if (FolderOrder is not ("month-app" or "app-month")) FolderOrder = "month-app";

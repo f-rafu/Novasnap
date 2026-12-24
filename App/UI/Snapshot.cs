@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -16,8 +19,8 @@ namespace Novasnap.UI
 {
     /// <summary>
     /// 見た目の確認用。画面外で開いて PNG に保存して終わる（中身は見本。保存・キーの監視はしない）。
-    /// --snapshot out.png --view settings-general|keys|capture|save|toast|pin|look / overlay-rect|window|full|free / toast / editor / pin
-    /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--nav top] [--bar bottom|left|right]
+    /// --snapshot out.png --view settings-general|keys|capture|save|toast|pin|look / overlay-rect|window|full|free / toast / editor / pin / pin-menu
+    /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--nav top] [--bar bottom|left|right] [--end（設定画面を一番下まで送る）]
     /// </summary>
     internal static class Snapshot
     {
@@ -49,10 +52,16 @@ namespace Novasnap.UI
                 w = EditorWindow.ForSnapshot(SampleImage(960, 540));
             else if (view == "pin")
                 w = PinWindow.ForSnapshot(SampleImage(480, 270));
+            else if (view == "pin-menu")
+            {
+                s.PinOpacity = 70;   // 一番近い項目にチェックが付くのも見る
+                w = MenuSheet(PinWindow.ForSnapshot(SampleImage(480, 270)).MenuForSnapshot());
+            }
             else
             {
                 var settings = new SettingsWindow(true);
                 settings.ShowTab(view.Replace("settings-", ""));
+                if (Array.IndexOf(args, "--end") >= 0) settings.ContentRendered += (_, _) => settings.ScrollToEnd();
                 w = settings;
             }
 
@@ -81,6 +90,27 @@ namespace Novasnap.UI
                 Application.Current.Shutdown();
             };
             t.Start();
+        }
+
+        /// <summary>右クリックメニューは別の窓に開くので撮れない。開かずに組んで、サブメニューの中身と横に並べた絵にする</summary>
+        private static Window MenuSheet(ContextMenu menu)
+        {
+            static Image Picture(FrameworkElement e)
+            {
+                e.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                e.Arrange(new Rect(e.DesiredSize));
+                e.UpdateLayout();
+                var bitmap = new RenderTargetBitmap((int)Math.Ceiling(e.DesiredSize.Width), (int)Math.Ceiling(e.DesiredSize.Height), 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(e);
+                return new Image { Source = bitmap, Stretch = Stretch.None, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+            }
+
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12) };
+            row.Children.Add(Picture(menu));
+            foreach (var parent in menu.Items.OfType<MenuItem>().Where(m => m.HasItems))
+                if (parent.Template?.FindName("PART_Popup", parent) is Popup { Child: FrameworkElement sub })
+                    row.Children.Add(Picture(sub));
+            return new Window { Content = row, WindowStyle = WindowStyle.None, SizeToContent = SizeToContent.WidthAndHeight };
         }
 
         private static Shot Sample(D.Rectangle area) => new()

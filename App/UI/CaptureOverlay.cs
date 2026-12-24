@@ -391,9 +391,26 @@ namespace Novasnap.UI
                 Closed += (_, _) => _o.End(null);
             }
 
+            /// <summary>パネル内のアイコンの線（共通より少し太くして読みやすくする）</summary>
+            private const double IconStroke = 1.8;
+
+            /// <summary>
+            /// パネル用の濃いスタイル: 元の見た目のまま、文字を Text・少し太めにする。
+            /// スタイルで当てるので、選択中などのトリガーはそのまま効く
+            /// </summary>
+            private Style Strong(Type type, string basedOn)
+            {
+                var style = new Style(type, (Style)FindResource(basedOn));
+                style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension("Text")));
+                style.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Medium));
+                return style;
+            }
+
             private FrameworkElement BuildBar()
             {
                 bool side = S.BarPosition is "left" or "right";
+                var chip = Strong(typeof(ToggleButton), "ChipToggle");
+                var ghost = Strong(typeof(Button), "GhostButton");
                 var panel = new StackPanel { Orientation = side ? Orientation.Vertical : Orientation.Horizontal };
 
                 void Gap()
@@ -414,9 +431,8 @@ namespace Novasnap.UI
                 foreach (var mode in S.BarModes)
                 {
                     var key = mode;
-                    var b = new ToggleButton { MinHeight = 32, MinWidth = 36, ToolTip = $"{Loc.T("mode." + key)}（{number++}）" };
-                    b.SetResourceReference(StyleProperty, "ChipToggle");
-                    Glyphs.Put(b, GlyphOf(key), S.BarLabels ? Loc.T("mode." + key) : null);
+                    var b = new ToggleButton { MinHeight = 32, MinWidth = 36, ToolTip = $"{Loc.T("mode." + key)}（{number++}）", Style = chip };
+                    Glyphs.Put(b, GlyphOf(key), S.BarLabels ? Loc.T("mode." + key) : null, stroke: IconStroke);
                     Ui.AutomationName(b, Loc.T("mode." + key));
                     b.Click += (_, _) => _o.SetMode(key);
                     _modeButtons[key] = b;
@@ -426,14 +442,15 @@ namespace Novasnap.UI
                 {
                     Gap();
                     var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-                    var clock = Glyphs.Make(Glyphs.Clock);
+                    var clock = Glyphs.Make(Glyphs.Clock, stroke: IconStroke);
                     clock.ToolTip = Loc.T("bar.delay");
                     clock.Margin = new Thickness(2, 0, 2, 0);
                     row.Children.Add(clock);
                     foreach (var sec in new[] { 3, 5, 10 })
                     {
                         var s = sec;
-                        var b = Ui.Btn(s.ToString(), style: "GhostButton", tip: Loc.T("bar.delaySec", s), click: () => _o.Delay(s));
+                        var b = Ui.Btn(s.ToString(), tip: Loc.T("bar.delaySec", s), click: () => _o.Delay(s));
+                        b.Style = ghost;
                         b.MinHeight = 32;
                         b.Padding = new Thickness(6, 3, 6, 3);
                         b.MinWidth = 28;
@@ -445,17 +462,15 @@ namespace Novasnap.UI
                 if (S.BarPin)
                 {
                     Gap();
-                    _pinButton = new ToggleButton { MinHeight = 32, MinWidth = 36, ToolTip = Loc.T("bar.pinTip") };
-                    _pinButton.SetResourceReference(StyleProperty, "ChipToggle");
-                    Glyphs.Put(_pinButton, Glyphs.Pin, S.BarLabels ? Loc.T("bar.pin") : null);
+                    _pinButton = new ToggleButton { MinHeight = 32, MinWidth = 36, ToolTip = Loc.T("bar.pinTip"), Style = chip };
+                    Glyphs.Put(_pinButton, Glyphs.Pin, S.BarLabels ? Loc.T("bar.pin") : null, stroke: IconStroke);
                     Ui.AutomationName(_pinButton, Loc.T("bar.pin"));
                     _pinButton.Click += (_, _) => _o.SetPin(_pinButton.IsChecked == true);
                     Add(_pinButton);
                 }
                 Gap();
-                var close = new Button { MinHeight = 32, MinWidth = 36, Padding = new Thickness(6), ToolTip = Loc.T("bar.close") };
-                close.SetResourceReference(StyleProperty, "GhostButton");
-                Glyphs.Put(close, Glyphs.Close);
+                var close = new Button { MinHeight = 32, MinWidth = 36, Padding = new Thickness(6), ToolTip = Loc.T("bar.close"), Style = ghost };
+                Glyphs.Put(close, Glyphs.Close, stroke: IconStroke);
                 Ui.AutomationName(close, Loc.T("bar.close"));
                 close.Click += (_, _) => _o.End(null);
                 Add(close);
@@ -467,7 +482,7 @@ namespace Novasnap.UI
                 };
                 _bar.SetResourceReference(Border.BackgroundProperty, "Bg1");
                 _bar.SetResourceReference(Border.BorderBrushProperty, "Line2");
-                _bar.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Text2");
+                _bar.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Text");
                 _bar.CornerRadius = Ui.Radius("RadiusXL");
                 _bar.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45 };
                 // パネルの上の操作は、範囲選びにしない

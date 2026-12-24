@@ -74,6 +74,9 @@ namespace Novasnap.UI
             if (IsLoaded) FocusTab();
         }
 
+        /// <summary>見た目の確認用。下の方の欄を撮れるようにする</summary>
+        public void ScrollToEnd() => _scroll.ScrollToEnd();
+
         private void FocusTab()
         {
             if (_snapshot) return;

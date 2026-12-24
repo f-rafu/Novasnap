@@ -19,7 +19,7 @@ namespace Novasnap.UI
 {
     /// <summary>
     /// 参考表示: 撮った画像を画面に貼って置く小さい窓（保存はしない）。
-    /// ドラッグで移動・ホイールで拡大縮小・Ctrl+ホイールで透け具合・Esc / ダブルクリックで閉じる
+    /// ドラッグで移動・ホイールで拡大縮小・Ctrl+ホイールで透け具合・Esc で閉じる・右クリックでメニュー
     /// </summary>
     public sealed class PinWindow : Window
     {
@@ -33,6 +33,8 @@ namespace Novasnap.UI
         private readonly Border _badge;
         private double _zoom = 1;
         private bool _offscreen;
+        /// <summary>右クリックメニューに、今の値を映す</summary>
+        private Action _syncMenu = () => { };
 
         public static void Open(BitmapSource image, D.Point? at = null)
         {
@@ -69,7 +71,14 @@ namespace Novasnap.UI
             }
         }
 
-        public static Window ForSnapshot(BitmapSource image) => new PinWindow(image, null) { _offscreen = true };
+        public static PinWindow ForSnapshot(BitmapSource image) => new(image, null) { _offscreen = true };
+
+        /// <summary>見た目の確認用。開く時と同じように今の値を映したメニュー</summary>
+        public ContextMenu MenuForSnapshot()
+        {
+            _syncMenu();
+            return ContextMenu;
+        }
 
         private PinWindow(BitmapSource image, D.Point? at)
         {
@@ -124,12 +133,7 @@ namespace Novasnap.UI
             Loaded += (_, _) => Ui.FadeIn(root, 0);
             Closed += (_, _) => All.Remove(this);
 
-            MouseLeftButtonDown += (_, e) =>
-            {
-                if (e.ClickCount == 2 && App.Settings.PinDoubleClickClose) { Close(); return; }
-                if (e.ButtonState == MouseButtonState.Pressed) DragMove();
-            };
-            MouseDown += (_, e) => { if (e.ChangedButton == MouseButton.Middle) Close(); };
+            MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
             MouseWheel += (_, e) =>
             {
                 if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) SetOpacity(Opacity + Math.Sign(e.Delta) * 0.1);
@@ -216,20 +220,32 @@ namespace Novasnap.UI
             menu.Items.Add(new Separator());
             Item("pin.actualSize", () => SetZoom(1), "0");
             var opacity = new MenuItem { Header = Loc.T("pin.opacity") };
+            var steps = new List<(int Percent, MenuItem Item)>();
             foreach (var v in new[] { 100, 80, 60, 40, 20 })
             {
-                var m = new MenuItem { Header = v + "%" };
+                var m = new MenuItem { Header = v + "%", IsCheckable = true };
                 m.Click += (_, _) => SetOpacity(v / 100.0);
                 opacity.Items.Add(m);
+                steps.Add((v, m));
             }
             menu.Items.Add(opacity);
             var top = Item("pin.topmost", () => { });
             top.IsCheckable = true;
-            top.IsChecked = true;
             top.Click += (_, _) => Topmost = top.IsChecked;
             menu.Items.Add(new Separator());
             Item("pin.close", Close, "Esc");
             Item("pin.closeAll", CloseAll);
+
+            // ホイールでも変わるので、開くたびに映し直す
+            _syncMenu = () =>
+            {
+                int now = (int)Math.Round(Opacity * 100);
+                int nearest = steps.MinBy(s => Math.Abs(s.Percent - now)).Percent;
+                foreach (var (percent, item) in steps) item.IsChecked = percent == nearest;
+                opacity.InputGestureText = now + "%";
+                top.IsChecked = Topmost;
+            };
+            menu.Opened += (_, _) => _syncMenu();
             return menu;
         }
 

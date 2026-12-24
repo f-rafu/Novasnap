@@ -38,12 +38,15 @@ namespace Novasnap.UI
             Save = "M2,2 H11 L14,5 V14 H2 Z M5,2 V6 H10 V2 M4,14 V9 H12 V14",
             Ocr = "M2,5 V2 H5 M11,2 H14 V5 M14,11 V14 H11 M5,14 H2 V11 M5,6 H11 M8,6 V11";
 
+        /// <summary>線の太さ</summary>
+        public const double Stroke = 1.4;
+
         /// <summary>アイコン 1 つ。owner があればその文字色、なければ親から受け継いだ文字色</summary>
-        public static FrameworkElement Make(string data, double size = 16, Control? owner = null)
+        public static FrameworkElement Make(string data, double size = 16, Control? owner = null, double stroke = Stroke)
         {
             var path = new Path
             {
-                Data = Geometry.Parse(data), StrokeThickness = 1.4, Width = 16, Height = 16,
+                Data = Geometry.Parse(data), StrokeThickness = stroke, Width = 16, Height = 16,
                 StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
             };
             path.SetBinding(Shape.StrokeProperty, owner != null
@@ -53,9 +56,9 @@ namespace Novasnap.UI
         }
 
         /// <summary>アイコン（+ 文字）を中身にする</summary>
-        public static void Put(ContentControl button, string data, string? label = null, double size = 16)
+        public static void Put(ContentControl button, string data, string? label = null, double size = 16, double stroke = Stroke)
         {
-            var icon = Make(data, size);
+            var icon = Make(data, size, stroke: stroke);
             if (string.IsNullOrEmpty(label)) { button.Content = icon; return; }
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             sp.Children.Add(icon);

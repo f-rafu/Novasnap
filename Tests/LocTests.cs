@@ -153,6 +153,8 @@ public sealed class LocTests : IDisposable
     [InlineData("hint", "rect window full free")]
     [InlineData("pos", "top bottom left right tl tr bl br")]
     [InlineData("tab", "general keys capture save toast pin look")]
+    [InlineData("sound", "shutter click pop beep chime custom none")]
+    [InlineData("save.token", "date time year month day hour minute second app")]
     public void BuiltKeysExist(string prefix, string names)
     {
         var ja = Loc.Table("ja");

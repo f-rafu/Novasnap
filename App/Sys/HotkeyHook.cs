@@ -36,7 +36,7 @@ namespace Novasnap.Sys
                 var h = s.Of(action);
                 if (KeySpec.TryParse(h.Keys, out var mods, out var vk)) list.Add(new HotkeyBinding(new Chord(mods, vk), action, h.Swallow));
             }
-            lock (Gate) Matcher.Set(list, s.BlockPrintScreen);
+            lock (Gate) Matcher.Set(list);
         }
 
         /// <summary>次に押したキーを 1 回だけ受け取る（設定のキー欄用。Esc なら null）。そのキーはどこにも渡さない</summary>

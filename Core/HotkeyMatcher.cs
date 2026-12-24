@@ -21,15 +21,10 @@ namespace Novasnap
         public const long RepeatMs = 1200;
 
         private IReadOnlyList<HotkeyBinding> _bindings = new List<HotkeyBinding>();
-        private bool _blockPrintScreen;
         private readonly Dictionary<uint, long> _down = new();
         private readonly HashSet<uint> _swallowed = new();
 
-        public void Set(IReadOnlyList<HotkeyBinding> bindings, bool blockPrintScreen)
-        {
-            _bindings = bindings;
-            _blockPrintScreen = blockPrintScreen;
-        }
+        public void Set(IReadOnlyList<HotkeyBinding> bindings) => _bindings = bindings;
 
         public KeyVerdict Down(uint vk, uint mods, long now)
         {
@@ -52,16 +47,9 @@ namespace Novasnap
 
         private KeyVerdict Match(uint vk, uint mods)
         {
-            string? action = null;
-            bool swallow = _blockPrintScreen && vk == VkPrintScreen;
             foreach (var b in _bindings)
-            {
-                if (b.Chord.Vk != vk || b.Chord.Mods != mods) continue;
-                action = b.Action;
-                swallow |= b.Swallow;
-                break;
-            }
-            return new(action, swallow);
+                if (b.Chord.Vk == vk && b.Chord.Mods == mods) return new(b.Action, b.Swallow);
+            return new(null, false);
         }
     }
 }

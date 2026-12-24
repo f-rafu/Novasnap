@@ -18,7 +18,9 @@ public sealed class StorageTests : IDisposable
         {
             Language = "ko",
             HotkeyCapture = new Hotkey { Keys = "Ctrl+Shift+A", Swallow = false },
-            BlockPrintScreen = true,
+            CaptureSound = Sounds.Custom,
+            CaptureSoundFile = @"D:\音\shot.mp3",
+            CaptureSoundVolume = 35,
             BarModes = new() { Modes.Free, Modes.Rect },
             MainFolder = "全体",
             SaveDir = @"D:\画像",
@@ -35,7 +37,7 @@ public sealed class StorageTests : IDisposable
         Assert.Equal("Ctrl+Shift+A", r.HotkeyCapture.Keys);
         Assert.False(r.HotkeyCapture.Swallow);
         Assert.Equal("Shift+PrintScreen", r.HotkeyFull.Keys);
-        Assert.True(r.BlockPrintScreen);
+        Assert.Equal((Sounds.Custom, @"D:\音\shot.mp3", 35), (r.CaptureSound, r.CaptureSoundFile, r.CaptureSoundVolume));
         Assert.Equal(new[] { Modes.Free, Modes.Rect }, r.BarModes);
         Assert.Equal("全体", r.MainFolder);
         Assert.Equal(@"D:\画像", r.SaveDir);
@@ -99,6 +101,20 @@ public sealed class StorageTests : IDisposable
         Assert.Equal("#FFFF3B30", s.EditorColor);
         Assert.Equal((30, 10), (s.EditorWidth, s.EditorFontSize));
         Assert.Equal("", s.HotkeyFull.Keys);
+    }
+
+    [Fact]
+    public void NormalizeFixesSoundValues()
+    {
+        var bad = new AppSettings { CaptureSound = "bang", CaptureSoundFile = null!, CaptureSoundVolume = -5 }.Normalize();
+        Assert.Equal((Sounds.Shutter, "", 0), (bad.CaptureSound, bad.CaptureSoundFile, bad.CaptureSoundVolume));
+        Assert.Equal(100, new AppSettings { CaptureSoundVolume = 999 }.Normalize().CaptureSoundVolume);
+        Assert.Equal(Sounds.Shutter, new AppSettings { CaptureSound = null! }.Normalize().CaptureSound);
+        // 知っている id はそのまま
+        Assert.All(Sounds.All, id => Assert.Equal(id, new AppSettings { CaptureSound = id }.Normalize().CaptureSound));
+
+        var defaults = new AppSettings();
+        Assert.Equal((Sounds.Shutter, "", 60), (defaults.CaptureSound, defaults.CaptureSoundFile, defaults.CaptureSoundVolume));
     }
 
     [Fact]
