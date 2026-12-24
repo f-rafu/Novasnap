@@ -36,7 +36,13 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 保存すると自前の通知を出し、数秒で下がる。ボタンは「閉じる」「フォルダを開く」「編集」。
 
 ### 編集
-ペン・蛍光ペン・消しゴム・直線・矢印・枠線・丸枠・塗りつぶし・テキスト・切り抜き・文字の読み取り。
+道具の帯は「ペン」（ペン・蛍光ペン・消しゴム）「図形」（直線・矢印・枠線・丸枠・塗りつぶし）「テキスト」の 3 つに分かれ、ほかに選択・切り抜き・元に戻す・削除・文字の読み取り・コピー・保存。
+下の段には、対象の分類の設定だけが出る（ペン = 色・太さ / 図形 = 色・太さ、塗りつぶしは色だけ / テキスト = 色・大きさ・フォント）。色と太さは分類ごとに覚える。
+
+- 対象は「入力中の文字 > 選んでいる書き込み > 今の道具」。書いた文字や図形は「選択」で選ぶと後から変えられる（元に戻せる）
+- 文字の入力中に下の段を触っても確定しない。画像など、ほかの場所を押すと確定する
+- 色は見本か `#RRGGBB`。見本の後ろの虹の輪で、彩度×明度の四角・色相・最近使った色（8 つまで）のパネルが開く。四角は矢印（`Shift` で大きく）でも動く。`Esc` で閉じる
+
 保存は、撮った画像と同じ名前を入れた保存の画面を出す。
 
 ### 参考表示の窓
@@ -84,5 +90,5 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 ```powershell
 $env:NOVASNAP_ROOT="$env:TEMP\ns_snap"; Novasnap.exe --snapshot out.png --view settings-general
 ```
-`--view` は `settings-<general|keys|capture|save|toast|pin|look>` / `overlay-<rect|window|full|free>` / `toast` / `editor` / `pin` / `pin-menu`（参考表示の右クリックメニュー）。
-ほかに `--lang en` `--light` `--nav top` `--bar bottom` `--end`（設定画面を一番下まで送る）。
+`--view` は `settings-<general|keys|capture|save|toast|pin|look>` / `overlay-<rect|window|full|free>` / `toast` / `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `pin` / `pin-menu`（参考表示の右クリックメニュー）。
+ほかに `--lang en` `--light` `--nav top` `--bar bottom` `--end`（設定画面を一番下まで送る） `--width 600`（窓の幅）。

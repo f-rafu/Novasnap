@@ -19,8 +19,8 @@ namespace Novasnap.UI
 {
     /// <summary>
     /// 見た目の確認用。画面外で開いて PNG に保存して終わる（中身は見本。保存・キーの監視はしない）。
-    /// --snapshot out.png --view settings-general|keys|capture|save|toast|pin|look / overlay-rect|window|full|free / toast / editor / pin / pin-menu
-    /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--nav top] [--bar bottom|left|right] [--end（設定画面を一番下まで送る）]
+    /// --snapshot out.png --view settings-general|keys|capture|save|toast|pin|look / overlay-rect|window|full|free / toast / editor|editor-text|editor-color / pin / pin-menu
+    /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--nav top] [--bar bottom|left|right] [--end（設定画面を一番下まで送る）] [--width 窓の幅]
     /// </summary>
     internal static class Snapshot
     {
@@ -48,8 +48,8 @@ namespace Novasnap.UI
             else if (view == "toast")
                 w = Toast.ForSnapshot(new ToastInfo(SampleImage(1280, 720), Path.Combine(SavePaths.Root(s), "2026-12", "Notepad", "Novasnap_20261224_101500.png"),
                     "Novasnap_20261224_101500", SavePaths.Root(s), "Notepad", D.Rectangle.Empty) { Copied = true, Sample = true });
-            else if (view == "editor")
-                w = EditorWindow.ForSnapshot(SampleImage(960, 540));
+            else if (view is "editor" or "editor-text" or "editor-color")
+                w = EditorWindow.ForSnapshot(SampleImage(960, 540), view);
             else if (view == "pin")
                 w = PinWindow.ForSnapshot(SampleImage(480, 270));
             else if (view == "pin-menu")
@@ -63,6 +63,13 @@ namespace Novasnap.UI
                 settings.ShowTab(view.Replace("settings-", ""));
                 if (Array.IndexOf(args, "--end") >= 0) settings.ContentRendered += (_, _) => settings.ScrollToEnd();
                 w = settings;
+            }
+
+            // 狭い幅で折り返すかを見る
+            if (double.TryParse(Arg("--width", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var width))
+            {
+                w.MinWidth = Math.Min(w.MinWidth, width);
+                w.Width = width;
             }
 
             bool overlay = view.StartsWith("overlay");

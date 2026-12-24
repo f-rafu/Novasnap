@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -128,10 +129,25 @@ namespace Novasnap.Model
         public string NavPosition { get; set; } = "left";
 
         // ---- エディタ ----
-        public string EditorColor { get; set; } = "#FFFF3B30";
-        public double EditorWidth { get; set; } = 4;
+        // 色と太さは、ペン・図形・テキストの分類ごとに「次に書く時の値」を覚える
+        public const string DefaultEditorColor = "#FFFF3B30";
+        public const int RecentColorCount = 8;
+        public string EditorPenColor { get; set; } = DefaultEditorColor;
+        public double EditorPenWidth { get; set; } = 4;
+        public string EditorShapeColor { get; set; } = DefaultEditorColor;
+        public double EditorShapeWidth { get; set; } = 4;
+        public string EditorTextColor { get; set; } = DefaultEditorColor;
         public double EditorFontSize { get; set; } = 24;
         public string EditorFont { get; set; } = "";
+        /// <summary>カラーパネルで使った色（新しい順）</summary>
+        public List<string> EditorRecentColors { get; set; } = new();
+
+        public void AddRecentColor(string color) =>
+            EditorRecentColors = EditorRecentColors.Prepend(color).Where(IsColor).Distinct(StringComparer.OrdinalIgnoreCase).Take(RecentColorCount).ToList();
+
+        private static bool IsColor(string? c) => c != null && Regex.IsMatch(c, "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$");
+
+        private static string ColorOrDefault(string? c) => IsColor(c) ? c! : DefaultEditorColor;
 
         /// <summary>読み込んだ値のおかしい所を直す</summary>
         public AppSettings Normalize()
@@ -145,9 +161,13 @@ namespace Novasnap.Model
             if (BaseMode is not ("dark" or "light")) BaseMode = "dark";
             if (ToastMonitor is not ("capture" or "primary")) ToastMonitor = "capture";
             if (AppNameFrom is not ("title" or "process")) AppNameFrom = "title";
-            if (EditorColor == null || !Regex.IsMatch(EditorColor, "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$")) EditorColor = "#FFFF3B30";
-            EditorWidth = System.Math.Clamp(EditorWidth, 1, 30);
+            EditorPenColor = ColorOrDefault(EditorPenColor);
+            EditorShapeColor = ColorOrDefault(EditorShapeColor);
+            EditorTextColor = ColorOrDefault(EditorTextColor);
+            EditorPenWidth = System.Math.Clamp(EditorPenWidth, 1, 30);
+            EditorShapeWidth = System.Math.Clamp(EditorShapeWidth, 1, 30);
             EditorFontSize = System.Math.Clamp(EditorFontSize, 10, 96);
+            EditorRecentColors = (EditorRecentColors ?? new()).Where(IsColor).Distinct(StringComparer.OrdinalIgnoreCase).Take(RecentColorCount).ToList();
             BarModes = (BarModes ?? new()).Where(m => Modes.All.Contains(m)).Distinct().ToList();
             if (BarModes.Count == 0) BarModes = Modes.All.ToList();
             if (!Modes.All.Contains(DefaultMode)) DefaultMode = Modes.Rect;

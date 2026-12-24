@@ -122,7 +122,7 @@ namespace Novasnap.UI
             if (tool != Tool.Select && _selected >= 0) Select(-1);
             foreach (var (t, b) in _toolButtons) b.IsChecked = t == tool;
             _host.Cursor = tool switch { Tool.Select => Cursors.Arrow, Tool.Text => Cursors.IBeam, _ => Cursors.Cross };
-            EnableStyles();
+            SyncStyles();
             ShowHint();
         }
 
@@ -216,16 +216,8 @@ namespace Novasnap.UI
 
         private void DrawTo(Point p)
         {
-            var kind = _tool switch
-            {
-                Tool.Pen => AnnotKind.Pen,
-                Tool.Marker => AnnotKind.Marker,
-                Tool.Line => AnnotKind.Line,
-                Tool.Arrow => AnnotKind.Arrow,
-                Tool.Frame => AnnotKind.Frame,
-                Tool.Ellipse => AnnotKind.Ellipse,
-                _ => AnnotKind.Box,
-            };
+            if (NewItem(_tool) is not { } style) return;
+            var kind = style.Kind;
             ImmutableArray<Point> points;
             if (kind is AnnotKind.Pen or AnnotKind.Marker)
             {
@@ -238,7 +230,7 @@ namespace Novasnap.UI
                     p = kind is AnnotKind.Line or AnnotKind.Arrow ? Snap45(_start, p) : Square(_start, p);
                 points = ImmutableArray.Create(_start, p);
             }
-            _layer.Draft = new Annot(kind, _color, App.Settings.EditorWidth, points);
+            _layer.Draft = style with { Points = points };
         }
 
         private static Point Snap45(Point from, Point to)
@@ -324,16 +316,8 @@ namespace Novasnap.UI
         /// <summary>画像の上に入力欄を重ねる。index >= 0 はその文字を直す</summary>
         private void BeginText(Point at, int index)
         {
-            var s = App.Settings;
-            var a = index >= 0
-                ? _state.Items[index]
-                : new Annot(AnnotKind.Text, _color, 0, ImmutableArray.Create(at)) { FontSize = Math.Clamp(s.EditorFontSize, 10, 96), Font = s.EditorFont };
-            var brush = Ui.Br(a.Color);
-            var box = new TextBox
-            {
-                Text = a.Text, AcceptsReturn = true, FontSize = a.FontSize, FontFamily = Annot.Family(a.Font),
-                Foreground = brush, CaretBrush = brush, Padding = new Thickness(0), MinWidth = a.FontSize * 2, MinHeight = 0,
-            };
+            var a = index >= 0 ? _state.Items[index] : NewItem(Tool.Text)! with { Points = ImmutableArray.Create(at) };
+            var box = new TextBox { Text = a.Text, AcceptsReturn = true, Padding = new Thickness(0), MinHeight = 0 };
             box.SetResourceReference(StyleProperty, "BareTextBox");
             Ui.AutomationName(box, Loc.T("tool.text"));
             box.Loaded += (_, _) =>
@@ -348,11 +332,6 @@ namespace Novasnap.UI
                 CommitText();
                 _host.Focus();
             };
-            box.LostKeyboardFocus += (_, e) =>
-            {
-                // 別のソフトへ移った時と、欄の右クリックのメニューでは確定しない
-                if (_box == box && e.NewFocus is not (null or System.Windows.Controls.ContextMenu or MenuItem)) CommitText();
-            };
 
             double line = 1 / _scale.ScaleX;
             var frame = new Border { Child = box, BorderThickness = new Thickness(line) };
@@ -362,9 +341,23 @@ namespace Novasnap.UI
             Canvas.SetTop(frame, a.Points[0].Y - line);
 
             (_box, _boxAnnot, _boxIndex) = (box, a, index);
+            StyleBox();
             _layer.Hidden = index;
             _textLayer.Children.Add(frame);
+            SyncStyles();
             ShowHint();
+        }
+
+        /// <summary>入力欄の見た目を、書き込みの色・大きさ・フォントに合わせる</summary>
+        private void StyleBox()
+        {
+            if (_box is not { } box || _boxAnnot is not { } a) return;
+            var brush = Ui.Br(a.Color);
+            box.Foreground = brush;
+            box.CaretBrush = brush;
+            box.FontSize = a.FontSize;
+            box.FontFamily = Annot.Family(a.Font);
+            box.MinWidth = a.FontSize * 2;
         }
 
         private void CommitText()
@@ -380,7 +373,8 @@ namespace Novasnap.UI
                 }
             }
             else if (index < 0) Push(_state.Items.Add(a with { Text = text }));
-            else if (text != a.Text) Push(_state.Items.SetItem(index, a with { Text = text }));
+            // 文字はそのままでも、色・大きさ・フォントを変えていれば積む
+            else if (a with { Text = text } is var next && next != _state.Items[index]) Push(_state.Items.SetItem(index, next));
         }
 
         private void CancelText() => EndText();
@@ -393,6 +387,7 @@ namespace Novasnap.UI
             var text = box.Text.Replace("\r\n", "\n").TrimEnd();
             _textLayer.Children.Clear();
             _layer.Hidden = -1;
+            SyncStyles();
             ShowHint();
             return (text, _boxAnnot!, _boxIndex);
         }

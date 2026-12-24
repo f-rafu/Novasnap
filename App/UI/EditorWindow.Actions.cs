@@ -19,10 +19,6 @@ namespace Novasnap.UI
     // キー操作・元に戻す・保存・コピー・文字の読み取り・閉じる時の確認
     public sealed partial class EditorWindow
     {
-        /// <summary>矢印キーで動かし続けた分は、元に戻す 1 回にまとめる</summary>
-        private State? _nudged;
-        private int _nudgedIndex;
-
         private void OnKey(object sender, KeyEventArgs e)
         {
             var focus = Keyboard.FocusedElement;
@@ -33,10 +29,17 @@ namespace Novasnap.UI
             var mods = Keyboard.Modifiers;
             if (mods.HasFlag(ModifierKeys.Alt)) return;
             bool ctrl = mods.HasFlag(ModifierKeys.Control), shift = mods.HasFlag(ModifierKeys.Shift);
+            // カラーパネルの中のキーは、そちらに任せる（保存は効かせる）
+            if (_pickerPopup.IsOpen && Within(focus, _picker))
+            {
+                if (!ctrl || key != Key.S) return;
+                _pickerPopup.IsOpen = false;
+            }
 
             if (ctrl && key == Key.S) Save();
             else if (key == Key.Escape) Back();
-            else if (typing) return;
+            // 文字の入力中は、下の段に居ても道具のキーにしない
+            else if (typing || _box != null) return;
             else if (ctrl)
             {
                 if (key == Key.Z && !shift) Undo();
@@ -56,10 +59,12 @@ namespace Novasnap.UI
             e.Handled = true;
         }
 
-        /// <summary>Esc: 文字入力の取り消し → 切り抜きの取り消し → 選択解除 → 閉じる</summary>
+        /// <summary>Esc: カラーパネルを閉じる → （下の段に居れば入力欄に戻る →）文字入力の取り消し → 切り抜きの取り消し → 選択解除 → 閉じる</summary>
         private void Back()
         {
-            if (_box != null)
+            if (_pickerPopup.IsOpen) _pickerPopup.IsOpen = false;
+            else if (_box != null && Within(Keyboard.FocusedElement, _styleRow)) _box.Focus();
+            else if (_box != null)
             {
                 CancelText();
                 _host.Focus();
@@ -87,7 +92,7 @@ namespace Novasnap.UI
             to.Push(_state);
             _state = from.Pop();
             _selected = -1;
-            _nudged = null;
+            _merged = null;
             _layer.Crop = Rect.Empty;
             Refresh();
             if (_fit) Fit();
@@ -103,18 +108,8 @@ namespace Novasnap.UI
             Push(_state.Items.RemoveAt(index));
         }
 
-        private void Nudge(Vector d)
-        {
-            var next = _state with { Items = _state.Items.SetItem(_selected, _state.Items[_selected].Moved(d)) };
-            if (ReferenceEquals(_state, _nudged) && _nudgedIndex == _selected && Dirty)
-            {
-                _state = next;
-                _redo.Clear();
-                Refresh();
-            }
-            else Push(next);
-            (_nudged, _nudgedIndex) = (next, _selected);
-        }
+        private void Nudge(Vector d) =>
+            PushMerged(_state with { Items = _state.Items.SetItem(_selected, _state.Items[_selected].Moved(d)) }, "move");
 
         /// <summary>撮った画像と同じ名前で、保存の画面を出す。保存できたら true</summary>
         private bool Save()

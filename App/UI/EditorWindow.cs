@@ -36,11 +36,26 @@ namespace Novasnap.UI
             w.Activate();
         }
 
-        /// <summary>見た目の確認用（見本の書き込みを足した窓）</summary>
-        public static Window ForSnapshot(BitmapSource image)
+        /// <summary>
+        /// 見た目の確認用（見本の書き込みを足した窓）。
+        /// editor = ペン / editor-text = 書いた文字を「選択」で選んだ所 / editor-color = 図形の道具でカラーパネルを出した所
+        /// </summary>
+        public static Window ForSnapshot(BitmapSource image, string view)
         {
             var w = new EditorWindow(image, null, "Novasnap_20261224_101500", "") { ShowActivated = false };
             w.AddSamples();
+            if (view == "editor-text")
+            {
+                w.SetTool(Tool.Select);
+                w.Select(w._state.Items.Count - 1);
+            }
+            else if (view == "editor-color")
+            {
+                App.Settings.EditorShapeColor = "#FF00A3A3";
+                App.Settings.EditorRecentColors = new() { "#FF00A3A3", "#FF8B5A2B", "#FFFF66B2", "#FF1F3A93", "#FF7F8C8D" };
+                w.SetTool(Tool.Frame);
+                w.Loaded += (_, _) => w.ShowPickerInside();
+            }
             return w;
         }
 
@@ -60,7 +75,7 @@ namespace Novasnap.UI
             MinWidth = Math.Min(820, work.Width);
             MinHeight = Math.Min(520, work.Height);
             Width = Math.Clamp(image.PixelWidth / dpi.DpiScaleX + 56, MinWidth, Math.Max(MinWidth, work.Width * 0.9));
-            Height = Math.Clamp(image.PixelHeight / dpi.DpiScaleY + 200, MinHeight, Math.Max(MinHeight, work.Height * 0.9));
+            Height = Math.Clamp(image.PixelHeight / dpi.DpiScaleY + 220, MinHeight, Math.Max(MinHeight, work.Height * 0.9));
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
             // Tab で辿る順が見た目の順（帯 → 画像 → 状態欄）になるように、この順で作る
@@ -78,6 +93,8 @@ namespace Novasnap.UI
             Refresh();
 
             PreviewKeyDown += OnKey;
+            // 文字の入力中は、下の段（一覧・パネルも含む）以外へ移ったら確定する
+            GotKeyboardFocus += (_, e) => { if (_box != null && !KeepsTyping(e.NewFocus)) CommitText(); };
             Loaded += (_, _) =>
             {
                 Ui.FadeIn(root, 0);
@@ -99,6 +116,22 @@ namespace Novasnap.UI
 
         private void Push(ImmutableList<Annot> items) => Push(_state with { Items = items });
 
+        /// <summary>続けて変えた分（矢印で動かす・太さや色のドラッグ）は、元に戻す 1 回にまとめる</summary>
+        private State? _merged;
+        private (string What, int Index) _mergedKey;
+
+        private void PushMerged(State next, string what)
+        {
+            if (ReferenceEquals(_state, _merged) && _mergedKey == (what, _selected) && Dirty)
+            {
+                _state = next;
+                _redo.Clear();
+                Refresh();
+            }
+            else Push(next);
+            (_merged, _mergedKey) = (next, (what, _selected));
+        }
+
         /// <summary>今の状態を画面に出す</summary>
         private void Refresh()
         {
@@ -110,10 +143,12 @@ namespace Novasnap.UI
             _deleteButton.IsEnabled = _selected >= 0;
             var file = _path != null ? Path.GetFileName(_path) : Loc.T("editor.untitled");
             Title = (Dirty ? "● " : "") + Loc.T("editor.title", file);
+            SyncStyles();
         }
 
         private void Select(int index)
         {
+            if (index != _selected) _merged = null;
             _selected = index;
             Refresh();
         }

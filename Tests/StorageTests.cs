@@ -92,15 +92,54 @@ public sealed class StorageTests : IDisposable
         var s = new AppSettings
         {
             Language = null!, SaveDir = null!, UiFont = null!, EditorFont = null!,
-            BaseMode = "blue", ToastMonitor = "x", AppNameFrom = "y", EditorColor = "red", EditorWidth = 999, EditorFontSize = 1,
+            BaseMode = "blue", ToastMonitor = "x", AppNameFrom = "y",
+            EditorPenColor = "red", EditorShapeColor = null!, EditorTextColor = "#12",
+            EditorPenWidth = 999, EditorShapeWidth = -1, EditorFontSize = 1, EditorRecentColors = null!,
         };
         s.HotkeyFull.Keys = null!;
         s.Normalize();
         Assert.Equal(("auto", "", "", ""), (s.Language, s.SaveDir, s.UiFont, s.EditorFont));
         Assert.Equal(("dark", "capture", "title"), (s.BaseMode, s.ToastMonitor, s.AppNameFrom));
-        Assert.Equal("#FFFF3B30", s.EditorColor);
-        Assert.Equal((30, 10), (s.EditorWidth, s.EditorFontSize));
+        Assert.Equal(("#FFFF3B30", "#FFFF3B30", "#FFFF3B30"), (s.EditorPenColor, s.EditorShapeColor, s.EditorTextColor));
+        Assert.Equal((30, 1, 10), (s.EditorPenWidth, s.EditorShapeWidth, s.EditorFontSize));
+        Assert.Empty(s.EditorRecentColors);
         Assert.Equal("", s.HotkeyFull.Keys);
+    }
+
+    [Fact]
+    public void EditorValuesArePerCategory()
+    {
+        var path = _dir.File("editor.json");
+        Storage.Save(new AppSettings
+        {
+            EditorPenColor = "#FF000001", EditorPenWidth = 2, EditorShapeColor = "#FF000002", EditorShapeWidth = 9,
+            EditorTextColor = "#FF000003", EditorFontSize = 48, EditorFont = "Meiryo", EditorRecentColors = new() { "#FF000004" },
+        }, path);
+        var r = Storage.Load(path);
+        Assert.Equal(("#FF000001", 2.0, "#FF000002", 9.0), (r.EditorPenColor, r.EditorPenWidth, r.EditorShapeColor, r.EditorShapeWidth));
+        Assert.Equal(("#FF000003", 48.0, "Meiryo"), (r.EditorTextColor, r.EditorFontSize, r.EditorFont));
+        Assert.Equal(new[] { "#FF000004" }, r.EditorRecentColors);
+    }
+
+    [Fact]
+    public void RecentColorsKeepNewestEightWithoutDuplicates()
+    {
+        var s = new AppSettings();
+        for (int i = 0; i < 10; i++) s.AddRecentColor($"#FF00000{i}");
+        Assert.Equal(AppSettings.RecentColorCount, s.EditorRecentColors.Count);
+        Assert.Equal("#FF000009", s.EditorRecentColors[0]);
+        Assert.Equal("#FF000002", s.EditorRecentColors[^1]);
+
+        // 前にある色は先頭へ移る（大文字小文字は同じ色）。色でない文字は入れない
+        s.AddRecentColor("#ff000005");
+        s.AddRecentColor("blue");
+        Assert.Equal("#ff000005", s.EditorRecentColors[0]);
+        Assert.Equal("#FF000009", s.EditorRecentColors[1]);
+        Assert.Equal(AppSettings.RecentColorCount, s.EditorRecentColors.Count);
+        Assert.DoesNotContain("blue", s.EditorRecentColors);
+
+        var dirty = new AppSettings { EditorRecentColors = new() { "x", null!, "#000000", "#000000" } }.Normalize();
+        Assert.Equal(new[] { "#000000" }, dirty.EditorRecentColors);
     }
 
     [Fact]
