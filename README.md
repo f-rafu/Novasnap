@@ -26,8 +26,17 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 キーは設定の「ショートカット」で変えられる（使っている窓をすぐ撮るキーも割り当てられる）。
 
 ### 簡易パネル
-四角形 / ウィンドウ / 全画面 / フリーフォーム、3・5・10 秒の遅延、参考表示の切り替え。
-`1`〜`4` 撮り方、`P` 参考表示、矢印で 1px、`Enter` で決定、`Esc` / 右クリックで中止。
+四角形 / ウィンドウ / 全画面 / フリーフォーム、3・5・10 秒の遅延、スナップと参考表示の切り替え。
+`1`〜`4` 撮り方、`S` スナップ、`P` 参考表示、矢印で 1px、`Enter` で決定、`Esc` / 右クリックで中止。
+
+### スナップ（画面の中の四角に吸い付く）
+四角形の撮り方だけで効く。既定はオン。パネルの「スナップ」か `S`、設定の「撮影」で切り替え、次回も同じ。
+
+- カーソルの下の四角（窓・欄・ボタン・表のマスなど。いちばん小さいもの）を強調する。クリックか `Enter` で撮る
+- ホイール / `PageUp`・`PageDown` で外側の四角へ広げる・内側へ狭める。別の四角へ移るといちばん小さいものに戻る
+- ドラッグ中は、角が近く（8px）の辺に吸い付く
+- `Ctrl` を押している間は吸い付かない。四角が無い所は、オフの時と同じ
+- 四角は撮った画像の色の境目（まっすぐな線）と、手前の窓の外形から探す。写真・グラデーション・色の差がごく小さい境目・丸ボタンのように直線の辺が短い形は見つからないことがある
 
 ### 通知
 撮れるとすぐ自前の通知を出し、数秒で下がる。ボタンは「閉じる」「フォルダを開く」「編集」。
@@ -87,7 +96,7 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 ## 中身
 | 場所 | 内容 |
 | --- | --- |
-| `Core/` | 設定・保存先の決め方・アプリの判定・キーの判定・音の整形・パスの受け渡し・言語（画面に依存しない。テストの対象） |
+| `Core/` | 設定・保存先の決め方・アプリの判定・キーの判定・画面の中の四角の検出（`RectFinder`）・音の整形・パスの受け渡し・言語（画面に依存しない。テストの対象） |
 | `App/Sys/` | 画面の取得・キーのフック・撮影の流れ・通知の音・画像の読み込みと保存とコピー・右クリックメニューへの登録・通知領域 |
 | `App/UI/` | 簡易パネル・通知・参考表示・編集・設定 |
 
@@ -98,5 +107,5 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 ```powershell
 $env:NOVASNAP_ROOT="$env:TEMP\ns_snap"; Novasnap.exe --snapshot out.png --view settings-general
 ```
-`--view` は `settings-<general|keys|capture|save|toast|pin|look>` / `overlay-<rect|window|full|free>` / `toast` / `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `pin` / `pin-menu`（参考表示の右クリックメニュー）。
+`--view` は `settings-<general|keys|capture|save|toast|pin|look>` / `overlay-<rect|window|full|free|snap>` / `toast` / `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `pin` / `pin-menu`（参考表示の右クリックメニュー）。
 ほかに `--lang en` `--light` `--nav top` `--bar bottom` `--end`（設定画面を一番下まで送る） `--width 600`（窓の幅）。

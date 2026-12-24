@@ -74,6 +74,8 @@ namespace Novasnap.Model
         public bool CopyToClipboard { get; set; } = true;
         /// <summary>全画面の範囲: all = すべての画面 / cursor = カーソルのある画面</summary>
         public string FullScope { get; set; } = "all";
+        /// <summary>四角形の撮り方で、画面の中の四角に吸い付く（撮影中のパネルの「スナップ」）</summary>
+        public bool SnapRect { get; set; } = true;
 
         // ---- 撮影中の簡易パネル ----
         /// <summary>top / bottom / left / right</summary>

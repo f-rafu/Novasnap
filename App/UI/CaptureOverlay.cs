@@ -41,6 +41,17 @@ namespace Novasnap.UI
         private List<D.Point>? _path;
         private bool _closed;
 
+        /// <summary>モニターごとの範囲（画面の座標）</summary>
+        private List<D.Rectangle> _screens = new();
+        // ---- 四角への吸い付き（四角形の撮り方） ----
+        private const int ClickPx = 4;
+        private RectFinder? _finder;
+        private bool _preparing;
+        /// <summary>ホイールで広げた段。一番小さい四角（_inner）が変わったら 0 に戻る</summary>
+        private int _level, _wheel;
+        private D.Rectangle _inner;
+        private (D.Point At, List<D.Rectangle> Rects)? _around;
+
         /// <summary>見た目の確認用に、カーソルの位置を固定する</summary>
         private D.Point? _fakeCursor;
 
@@ -65,6 +76,7 @@ namespace Novasnap.UI
         {
             var o = new CaptureOverlay(shot, mode, pin);
             var monitors = Monitors.All();
+            o._screens = monitors.Select(m => m.Bounds).ToList();
             var c = o.Cursor;
             var home = Monitors.FromPoint(c.X, c.Y, monitors);
             foreach (var m in monitors)
@@ -76,16 +88,19 @@ namespace Novasnap.UI
             var first = o._panes.First(p => p.Home);
             ForceForeground(first);
             o.Update();
+            o.Prepare();
             return o._done.Task;
         }
 
         /// <summary>見た目の確認用。指定の位置に 1 枚だけ出し、選んでいる途中の形にする</summary>
-        public static Window ForSnapshot(Shot shot, MonitorInfo monitor, string mode, D.Point start, D.Point cursor)
+        public static Window ForSnapshot(Shot shot, MonitorInfo monitor, string mode, D.Point start, D.Point cursor, bool snap = false)
         {
-            var o = new CaptureOverlay(shot, mode, false) { _fakeCursor = cursor };
+            var o = new CaptureOverlay(shot, mode, false) { _fakeCursor = cursor, _screens = new List<D.Rectangle> { monitor.Bounds } };
             var pane = new Pane(o, monitor, true) { ShowActivated = false };
             o._panes.Add(pane);
-            if (mode == Modes.Rect) o._start = start;
+            // snap: 選び始める前の、四角に吸い付いた所
+            if (snap) o._finder = o.BuildFinder();
+            else if (mode == Modes.Rect) o._start = start;
             if (mode == Modes.Free)
                 o._path = Enumerable.Range(0, 60).Select(i => new D.Point(
                     (start.X + cursor.X) / 2 + (int)(Math.Cos(i / 59.0 * 5.6) * (cursor.X - start.X) / 2),
@@ -137,6 +152,18 @@ namespace Novasnap.UI
             foreach (var p in _panes) p.SyncBar(_mode, _pin);
         }
 
+        private void SetSnap(bool on)
+        {
+            if (_closed || _mode != Modes.Rect) return;
+            S.SnapRect = on;
+            App.SettingsChanged();
+            App.ReloadCaptureSettings();
+            _level = 0;
+            Prepare();
+            foreach (var p in _panes) p.SyncBar(_mode, _pin);
+            Update();
+        }
+
         private void Delay(int seconds) => End(new PickInfo(_mode, D.Rectangle.Empty, null, null, _pin, seconds));
 
         private void Down()
@@ -168,9 +195,12 @@ namespace Novasnap.UI
             if (_closed) return;
             if (_mode == Modes.Rect && _start is { } s)
             {
-                var r = RectOf(s, Cursor);
+                var c = Cursor;
+                // 吸い付いている四角の上のクリックは、その四角を撮る
+                if (IsClick(s, c) && Hit(s) is { } hit) { Finish(hit); return; }
+                var r = RectOf(s, c);
                 // クリックだけなら始点にして、もう一度クリックで終点を決める
-                if (r.Width >= 4 && r.Height >= 4) Finish(r);
+                if (r.Width >= 4 && r.Height >= 4) Finish(Selection(s, c));
             }
             else if (_mode == Modes.Free && _path != null) FinishPath();
         }
@@ -184,7 +214,9 @@ namespace Novasnap.UI
                     if (_path == null) Down(); else FinishPath();
                     break;
                 case Modes.Rect:
-                    if (_start == null) Down(); else FinishRect(c);
+                    if ((_start == null || IsClick(_start.Value, c)) && Hit(_start ?? c) is { } hit) Finish(hit);
+                    else if (_start == null) Down();
+                    else FinishRect(c);
                     break;
                 default:
                     Down();
@@ -215,8 +247,108 @@ namespace Novasnap.UI
 
         private void FinishRect(D.Point end)
         {
-            var r = RectOf(_start!.Value, end);
-            if (r.Width >= 2 && r.Height >= 2) Finish(r);
+            var s = _start!.Value;
+            var r = RectOf(s, end);
+            if (r.Width >= 2 && r.Height >= 2) Finish(Selection(s, end));
+        }
+
+        // =====================================================================
+        // 四角への吸い付き
+        // =====================================================================
+
+        /// <summary>辺を拾っておく（画面を出すのは待たせない。終わるまでは吸い付かない）</summary>
+        private async void Prepare()
+        {
+            if (_preparing || !S.SnapRect) return;
+            _preparing = true;
+            try
+            {
+                _finder = await Task.Run(BuildFinder);
+                Update();
+            }
+            catch (Exception e) { App.Log(e); }
+        }
+
+        private RectFinder BuildFinder()
+        {
+            var image = _shot.Image;
+            int w = image.PixelWidth, h = image.PixelHeight;
+            var pixels = new byte[w * h * 4];
+            image.CopyPixels(pixels, w * 4, 0);
+            return RectFinder.From(pixels, w, h, _screens.Select(ToImage).ToList());
+        }
+
+        private D.Rectangle ToImage(D.Rectangle r) => new(r.X - _shot.Area.X, r.Y - _shot.Area.Y, r.Width, r.Height);
+
+        /// <summary>Ctrl を押している間は吸い付かない</summary>
+        private bool Snapping => _mode == Modes.Rect && S.SnapRect && _finder != null
+            && (_fakeCursor != null || (Native.GetAsyncKeyState(0x11 /* VK_CONTROL */) & 0x8000) == 0);
+
+        private static bool IsClick(D.Point a, D.Point b) => Math.Abs(a.X - b.X) < ClickPx && Math.Abs(a.Y - b.Y) < ClickPx;
+
+        /// <summary>点を囲む四角（小さい順。画面の座標）</summary>
+        private List<D.Rectangle> Around(D.Point c)
+        {
+            if (_around is { } a && a.At == c) return a.Rects;
+            var w = _shot.WindowAt(c.X, c.Y);
+            // デスクトップ（画面を丸ごと覆うシェルの窓）は外形の候補にしない
+            D.Rectangle? window = w == null || w.Shell && _screens.Any(w.Bounds.Contains) ? null : ToImage(w.Bounds);
+            var list = _finder!.RectsAt(c.X - _shot.Area.X, c.Y - _shot.Area.Y, window)
+                .Select(r => new D.Rectangle(r.X + _shot.Area.X, r.Y + _shot.Area.Y, r.Width, r.Height)).ToList();
+            _around = (c, list);
+            return list;
+        }
+
+        /// <summary>点で吸い付く四角（吸い付かない・四角が無ければ null）</summary>
+        private D.Rectangle? Hit(D.Point c)
+        {
+            if (!Snapping) return null;
+            var list = Around(c);
+            var inner = list.Count > 0 ? list[0] : D.Rectangle.Empty;
+            if (inner != _inner)
+            {
+                _inner = inner;
+                _level = 0;
+            }
+            if (list.Count == 0) return null;
+            _level = Math.Clamp(_level, 0, list.Count - 1);
+            return list[_level];
+        }
+
+        /// <summary>始点と終点で作る範囲。吸い付く時は、それぞれの角を近くの辺に寄せる</summary>
+        private D.Rectangle Selection(D.Point a, D.Point b)
+        {
+            var raw = RectOf(a, b);
+            if (!Snapping) return raw;
+            int ox = _shot.Area.X, oy = _shot.Area.Y;
+            // 左右上下の辺を持っている方の点の近くで探す
+            var (l, r) = a.X <= b.X ? (a, b) : (b, a);
+            var (t, u) = a.Y <= b.Y ? (a, b) : (b, a);
+            int left = ox + _finder!.SnapX(raw.Left - ox, l.Y - oy, false), right = ox + _finder.SnapX(raw.Right - ox, r.Y - oy, true);
+            int top = oy + _finder.SnapY(t.X - ox, raw.Top - oy, false), bottom = oy + _finder.SnapY(u.X - ox, raw.Bottom - oy, true);
+            // 両端が寄ってつぶれる向きは、寄せない
+            if (right - left < ClickPx) (left, right) = (raw.Left, raw.Right);
+            if (bottom - top < ClickPx) (top, bottom) = (raw.Top, raw.Bottom);
+            return D.Rectangle.FromLTRB(left, top, right, bottom);
+        }
+
+        /// <summary>入れ子の四角を広げる（正）・狭める（負）</summary>
+        private void Step(int steps)
+        {
+            if (_closed || _start != null || _panes.Any(p => p.OverBar)) return;
+            var c = Cursor;
+            if (Hit(c) == null) return;
+            _level = Math.Clamp(_level + steps, 0, Around(c).Count - 1);
+            Update();
+        }
+
+        private void Wheel(int delta)
+        {
+            _wheel += delta;
+            int steps = _wheel / Mouse.MouseWheelDeltaForOneLine;
+            if (steps == 0) return;
+            _wheel -= steps * Mouse.MouseWheelDeltaForOneLine;
+            Step(steps);
         }
 
         private void FinishPath()
@@ -269,9 +401,14 @@ namespace Novasnap.UI
             var info = $"{c.X}, {c.Y}";
             if (_mode == Modes.Rect && _start is { } s)
             {
-                var r = RectOf(s, c);
+                var r = IsClick(s, c) ? Hit(s) ?? RectOf(s, c) : Selection(s, c);
                 focus = r;
                 info = $"{r.Width} × {r.Height}";
+            }
+            else if (_mode == Modes.Rect && !overBar && Hit(c) is { } under)
+            {
+                focus = under;
+                info = $"{under.Width} × {under.Height}";
             }
             else if (_mode == Modes.Window && !overBar)
             {
@@ -314,7 +451,7 @@ namespace Novasnap.UI
             private Border? _bar;
             private TextBlock? _hint;
             private readonly Dictionary<string, ToggleButton> _modeButtons = new();
-            private ToggleButton? _pinButton;
+            private ToggleButton? _pinButton, _snapButton;
             private readonly System.Windows.Media.Imaging.BitmapSource? _image;
 
             public bool OverBar => _bar?.IsMouseOver == true;
@@ -385,7 +522,10 @@ namespace Novasnap.UI
                 MouseLeftButtonDown += (_, e) => { CaptureMouse(); _o.Down(); e.Handled = true; };
                 MouseLeftButtonUp += (_, e) => { ReleaseMouseCapture(); _o.Up(); e.Handled = true; };
                 MouseRightButtonDown += (_, e) => { _o.Back(); e.Handled = true; };
+                MouseWheel += (_, e) => { _o.Wheel(e.Delta); e.Handled = true; };
                 PreviewKeyDown += OnKey;
+                // Ctrl を離した時も、すぐ吸い付いた表示に戻す
+                PreviewKeyUp += (_, e) => { if (e.Key is Key.LeftCtrl or Key.RightCtrl) _o.Update(); };
                 SizeChanged += (_, _) => _o.Update();
                 // 窓を閉じる操作（Alt+F4）でも、撮影をやめた扱いにする
                 Closed += (_, _) => _o.End(null);
@@ -459,9 +599,15 @@ namespace Novasnap.UI
                     }
                     Add(row);
                 }
+                Gap();
+                _snapButton = new ToggleButton { MinHeight = 32, MinWidth = 36, ToolTip = Loc.T("bar.snapTip"), Style = chip };
+                Glyphs.Put(_snapButton, Glyphs.Snap, S.BarLabels ? Loc.T("bar.snap") : null, stroke: IconStroke);
+                Ui.AutomationName(_snapButton, Loc.T("bar.snap"));
+                ToolTipService.SetShowOnDisabled(_snapButton, true);
+                _snapButton.Click += (_, _) => _o.SetSnap(_snapButton.IsChecked == true);
+                Add(_snapButton);
                 if (S.BarPin)
                 {
-                    Gap();
                     _pinButton = new ToggleButton { MinHeight = 32, MinWidth = 36, ToolTip = Loc.T("bar.pinTip"), Style = chip };
                     Glyphs.Put(_pinButton, Glyphs.Pin, S.BarLabels ? Loc.T("bar.pin") : null, stroke: IconStroke);
                     Ui.AutomationName(_pinButton, Loc.T("bar.pin"));
@@ -538,17 +684,28 @@ namespace Novasnap.UI
             {
                 foreach (var (k, b) in _modeButtons) b.IsChecked = k == mode;
                 if (_pinButton != null) _pinButton.IsChecked = pin;
-                if (_hint != null) _hint.Text = Loc.T("hint." + mode) + "\n" + Loc.T("hint.keys");
+                if (_snapButton != null)
+                {
+                    // 四角形の撮り方の時だけ効く
+                    _snapButton.IsChecked = S.SnapRect;
+                    _snapButton.IsEnabled = mode == Modes.Rect;
+                    _snapButton.Opacity = _snapButton.IsEnabled ? 1 : 0.4;
+                }
+                var how = mode == Modes.Rect && S.SnapRect ? Loc.T("hint.rectSnap") : Loc.T("hint." + mode);
+                if (_hint != null) _hint.Text = how + "\n" + Loc.T("hint.keys");
             }
 
             private void OnKey(object sender, KeyEventArgs e)
             {
                 bool onButton = Keyboard.FocusedElement is ButtonBase;
                 var key = e.Key == Key.System ? e.SystemKey : e.Key;
+                if (key is Key.LeftCtrl or Key.RightCtrl) { _o.Update(); return; }
                 if (key == Key.Escape) { _o.Back(); e.Handled = true; return; }
                 int n = key is >= Key.D1 and <= Key.D9 ? key - Key.D1 : key is >= Key.NumPad1 and <= Key.NumPad9 ? key - Key.NumPad1 : -1;
                 if (n >= 0 && n < S.BarModes.Count) { _o.SetMode(S.BarModes[n]); e.Handled = true; return; }
                 if (key == Key.P) { _o.SetPin(!_o._pin); e.Handled = true; return; }
+                if (key == Key.S) { _o.SetSnap(!S.SnapRect); e.Handled = true; return; }
+                if (key is Key.PageUp or Key.PageDown) { _o.Step(key == Key.PageUp ? 1 : -1); e.Handled = true; return; }
                 if (onButton) return;   // パネルのボタンの操作（Enter / Space / 矢印）はそのまま
                 int step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 10 : 1;
                 var c = _o.Cursor;

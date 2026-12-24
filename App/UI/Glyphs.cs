@@ -20,6 +20,7 @@ namespace Novasnap.UI
             Clock = "M8,2 A6,6 0 1 1 7.99,2 Z M8,5 V8 L10.5,9.5",
             Pin = "M6,2 H10 M7,2 V7 L5,10 H11 L9,7 V2 M8,10 V14",
             Close = "M4,4 L12,12 M12,4 L4,12",
+            Snap = "M3,2 H6 V9 A2,2 0 0 0 10,9 V2 H13 V9 A5,5 0 0 1 3,9 Z M3,5 H6 M10,5 H13",
             Select = "M4,2 L4,13 L7,10 L9,14 L11,13 L9,9 L13,9 Z",
             Pen = "M3,13 L4,10 L11,3 L13,5 L6,12 Z M9.5,4.5 L11.5,6.5",
             Marker = "M6,9 L11,3 L14,6 L9,11 Z M6,9 L4,11 L7,13 L9,11 M2,14 H9",

@@ -259,6 +259,12 @@ namespace Novasnap.UI
             }
         }
 
+        /// <summary>撮影の設定がほかの所（撮影中のパネル）で変わった。開いていれば作り直す</summary>
+        public void ReloadCapture()
+        {
+            if (_tab == "capture") BuildPage();
+        }
+
         private static void Touch() => App.SettingsChanged();
 
         // =====================================================================

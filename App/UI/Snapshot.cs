@@ -19,7 +19,7 @@ namespace Novasnap.UI
 {
     /// <summary>
     /// 見た目の確認用。画面外で開いて PNG に保存して終わる（中身は見本。保存・キーの監視はしない）。
-    /// --snapshot out.png --view settings-general|keys|capture|save|toast|pin|look / overlay-rect|window|full|free / toast / editor|editor-text|editor-color / pin / pin-menu
+    /// --snapshot out.png --view settings-general|keys|capture|save|toast|pin|look / overlay-rect|window|full|free|snap / toast / editor|editor-text|editor-color / pin / pin-menu
     /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--nav top] [--bar bottom|left|right] [--end（設定画面を一番下まで送る）] [--width 窓の幅]
     /// </summary>
     internal static class Snapshot
@@ -41,9 +41,18 @@ namespace Novasnap.UI
             if (view.StartsWith("overlay"))
             {
                 var mode = view.Split('-') is { Length: > 1 } parts ? parts[1] : Modes.Rect;
+                // overlay-snap: 欄の中のボタンに吸い付いた所
+                bool snap = mode == "snap";
+                var cursor = new D.Point(-19380, 470);
+                if (snap)
+                {
+                    mode = Modes.Rect;
+                    s.SnapRect = true;
+                    cursor = new D.Point(-19470, 500);
+                }
                 var monitor = new MonitorInfo { Number = 1, Bounds = new D.Rectangle(-20000, 0, 1280, 720), Primary = true };
-                var shot = Sample(monitor.Bounds);
-                w = CaptureOverlay.ForSnapshot(shot, monitor, mode, new D.Point(-19880, 200), new D.Point(-19380, 470));
+                var shot = Sample(monitor.Bounds, snap);
+                w = CaptureOverlay.ForSnapshot(shot, monitor, mode, new D.Point(-19880, 200), cursor, snap);
             }
             else if (view == "toast")
                 w = Toast.ForSnapshot(new ToastInfo(SampleImage(1280, 720), Path.Combine(SavePaths.Root(s), "2026-12", "Notepad", "Novasnap_20261224_101500.png"),
@@ -120,9 +129,9 @@ namespace Novasnap.UI
             return new Window { Content = row, WindowStyle = WindowStyle.None, SizeToContent = SizeToContent.WidthAndHeight };
         }
 
-        private static Shot Sample(D.Rectangle area) => new()
+        private static Shot Sample(D.Rectangle area, bool panel = false) => new()
         {
-            Image = SampleImage(area.Width, area.Height),
+            Image = SampleImage(area.Width, area.Height, panel),
             Area = area,
             Windows = new List<WinItem>
             {
@@ -132,7 +141,7 @@ namespace Novasnap.UI
         };
 
         /// <summary>見本の「画面」</summary>
-        public static BitmapSource SampleImage(int width, int height)
+        public static BitmapSource SampleImage(int width, int height, bool panel = false)
         {
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
@@ -153,6 +162,12 @@ namespace Novasnap.UI
                     dc.DrawText(new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), size, brush, 1), new Point(x, y));
                 Window(620, 260, 540, 380, "Google Chrome");
                 Window(120, 170, 620, 420, "Notepad");
+                if (panel)
+                {
+                    // 吸い付きの見本: 欄の中のボタン
+                    dc.DrawRoundedRectangle(Brushes.White, new Pen(B(0xB0, 0xB0, 0xBC), 1), new Rect(440.5, 420.5, 260, 130), 10, 10);
+                    dc.DrawRoundedRectangle(B(0x2F, 0x6F, 0xD6), null, new Rect(470, 480, 140, 40), 8, 8);
+                }
                 dc.DrawRectangle(B(0x18, 0x18, 0x20), null, new Rect(0, 680, 1280, 40));
                 Text("10:15", 1216, 690, 14, Brushes.White);
                 dc.Pop();

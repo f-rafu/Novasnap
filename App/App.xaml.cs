@@ -192,6 +192,9 @@ namespace Novasnap
             _saveTimer.Start();
         }
 
+        /// <summary>開いている設定画面の「撮影」を、今の値に合わせる</summary>
+        public static void ReloadCaptureSettings() => _settings?.ReloadCapture();
+
         /// <summary>今すぐ保存</summary>
         public static void Flush()
         {

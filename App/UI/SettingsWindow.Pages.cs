@@ -205,6 +205,7 @@ namespace Novasnap.UI
                 Fld(Loc.T("capture.defaultMode"), modes),
                 Sw(Loc.T("capture.remember"), S.RememberMode, v => { S.RememberMode = v; Touch(); }),
                 Sw(Loc.T("capture.clipboard"), S.CopyToClipboard, v => { S.CopyToClipboard = v; Touch(); }),
+                Sw(Loc.T("capture.snap"), S.SnapRect, v => { S.SnapRect = v; Touch(); }, Loc.T("capture.snapNote")),
                 Fld(Loc.T("capture.fullScope"), scope));
 
             var position = Choice(new[] { "top", "bottom", "left", "right" }
