@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
-using Microsoft.Win32;
 using Novasnap.Model;
 using Novasnap.Sys;
 using ScreenDataCalc.Core;
@@ -53,6 +52,27 @@ namespace Novasnap.UI
 
             Group(Loc.T("general.startup"), startup,
                 Sw(Loc.T("general.closeToTray"), S.CloseToTray, v => { S.CloseToTray = v; Touch(); }, Loc.T("general.closeToTrayNote")));
+
+            var menuFailed = Warning();
+            menuFailed.Visibility = Visibility.Collapsed;
+            var menu = Sw(Loc.T("general.imageMenu"), S.ImageMenu, on =>
+            {
+                S.ImageMenu = on;
+                Touch();
+                try
+                {
+                    App.SyncImageMenu();
+                    menuFailed.Visibility = Visibility.Collapsed;
+                }
+                catch (Exception e)
+                {
+                    App.Log(e);
+                    menuFailed.Text = Loc.T("general.imageMenuFailed", e.Message);
+                    menuFailed.Visibility = Visibility.Visible;
+                }
+            }, Loc.T("general.imageMenuNote"));
+            menu.Children.Add(Indented(menuFailed));
+            Group(Loc.T("general.explorer"), menu);
 
             var items = new List<(string Key, string Label)> { ("auto", Loc.T("general.langAuto")) };
             items.AddRange(Loc.Available(Storage.LangDir).Select(l => (l.Code, l.Name)));
@@ -187,8 +207,6 @@ namespace Novasnap.UI
                 Sw(Loc.T("capture.clipboard"), S.CopyToClipboard, v => { S.CopyToClipboard = v; Touch(); }),
                 Fld(Loc.T("capture.fullScope"), scope));
 
-            SoundGroup();
-
             var position = Choice(new[] { "top", "bottom", "left", "right" }
                 .Select(p => (Loc.T("pos." + p), S.BarPosition == p, (Action)(() => { S.BarPosition = p; Touch(); }))).ToArray());
             Group(Loc.T("panel.group"),
@@ -201,56 +219,6 @@ namespace Novasnap.UI
                 Sw(Loc.T("panel.size"), S.ShowSize, v => { S.ShowSize = v; Touch(); }),
                 Sw(Loc.T("panel.magnifier"), S.ShowMagnifier, v => { S.ShowMagnifier = v; Touch(); }),
                 SliderRow(Loc.T("panel.dim"), 0, 80, S.DimPercent, new AppSettings().DimPercent, v => { S.DimPercent = v; Touch(); }));
-        }
-
-        /// <summary>撮影の効果音。音の選択・音量・試しに鳴らす。自分の音声ファイルの欄は custom の時だけ出す</summary>
-        private void SoundGroup()
-        {
-            var fileName = Ui.Note("");
-            fileName.Margin = new Thickness(150, 0, 0, 8);
-            fileName.SetResourceReference(TextBlock.ForegroundProperty, "Text2");
-            var choose = Ui.Btn(Loc.T("sound.choose"), Ui.IcFolder);
-            var test = Ui.Btn(Loc.T("sound.test"), click: () => Sound.Play(S));
-            var volume = SliderRow(Loc.T("sound.volume"), 0, 100, S.CaptureSoundVolume, new AppSettings().CaptureSoundVolume,
-                v => { S.CaptureSoundVolume = v; Touch(); });
-
-            void Sync()
-            {
-                bool custom = S.CaptureSound == Sounds.Custom;
-                choose.Visibility = fileName.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
-                fileName.Text = S.CaptureSoundFile.Length == 0 ? Loc.T("sound.noFile")
-                    : File.Exists(S.CaptureSoundFile) ? Path.GetFileName(S.CaptureSoundFile)
-                    : Loc.T("sound.missing", Path.GetFileName(S.CaptureSoundFile));
-                fileName.ToolTip = S.CaptureSoundFile.Length == 0 ? null : S.CaptureSoundFile;
-                Enable(volume, S.CaptureSound != Sounds.None);
-                test.IsEnabled = S.CaptureSound != Sounds.None;
-            }
-
-            var kind = Ui.Combo(Sounds.All.Select(id => (id, Loc.T("sound." + id))), S.CaptureSound, v =>
-            {
-                S.CaptureSound = v;
-                Touch();
-                Sync();
-                Sound.Play(S);
-            }, 260);
-            kind.HorizontalAlignment = HorizontalAlignment.Left;
-
-            choose.Click += (_, _) =>
-            {
-                var d = new OpenFileDialog { Title = Loc.T("dialog.openSound"), Filter = Loc.T("dialog.sounds") + "|*.wav;*.mp3;*.m4a;*.wma" };
-                var dir = Path.GetDirectoryName(S.CaptureSoundFile);
-                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) d.InitialDirectory = dir;
-                if (d.ShowDialog(this) != true) return;
-                S.CaptureSoundFile = d.FileName;
-                Touch();
-                Sync();
-                Sound.Play(S);
-            };
-
-            var buttons = Buttons(test, choose);
-            buttons.Margin = new Thickness(150, 0, 0, 0);
-            Sync();
-            Group(Loc.T("sound.group"), Fld(Loc.T("sound.kind"), kind), volume, buttons, fileName);
         }
 
         /// <summary>パネルに出す撮り方の一覧。出すものが BarModes の順で先に、出さないものは下に並ぶ</summary>

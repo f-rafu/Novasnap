@@ -34,6 +34,18 @@ namespace Novasnap.Model
             return new AppSettings().Normalize();
         }
 
+        /// <summary>
+        /// 読み直した設定にエディタの値だけを反映して書く。
+        /// 今の設定が読めない時は例外にして何も書かない（既定の値で上書きしないように）
+        /// </summary>
+        public static void SaveEditor(AppSettings from, string? path = null)
+        {
+            path ??= SettingsPath;
+            var s = File.Exists(path) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Options) ?? new() : new();
+            s.CopyEditorFrom(from);
+            Save(s.Normalize(), path);
+        }
+
         /// <summary>書いている途中で切れても前の内容が残るように、別の名前で書いてから置き換える</summary>
         public static void Save(AppSettings s, string? path = null)
         {

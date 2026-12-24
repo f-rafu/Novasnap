@@ -29,11 +29,12 @@ namespace Novasnap.UI
         private Tool _tool = Tool.Pen, _toolBeforeCrop = Tool.Pen;
         private int _selected = -1;
 
-        public static void Open(BitmapSource image, string? path, string name, string folder)
+        public static EditorWindow Open(BitmapSource image, string? path, string name, string folder)
         {
             var w = new EditorWindow(image, path, name, folder);
             w.Show();
             w.Activate();
+            return w;
         }
 
         /// <summary>

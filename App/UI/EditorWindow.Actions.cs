@@ -121,10 +121,11 @@ namespace Novasnap.UI
             var dialog = new SaveFileDialog
             {
                 Title = Loc.T("dialog.saveImage"),
-                Filter = "PNG|*.png|JPEG|*.jpg|BMP|*.bmp",
+                Filter = "PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp",
+                // gif・tif など、書けない形で開いた画像は png にする
                 FilterIndex = ext is "jpg" or "jpeg" ? 2 : ext == "bmp" ? 3 : 1,
-                // 撮った画像（連番が付いた時はその名前）と同じにする
-                FileName = _path != null ? Path.GetFileNameWithoutExtension(_path) : _name,
+                // 撮った画像（連番が付いた時はその名前）・開いたファイルと同じにする。.jpeg は拡張子も残す
+                FileName = _path == null ? _name : ext == "jpeg" ? Path.GetFileName(_path) : Path.GetFileNameWithoutExtension(_path),
             };
             try
             {

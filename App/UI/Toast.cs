@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -23,6 +24,8 @@ namespace Novasnap.UI
         /// <summary>クリップボードへのコピー。null はしていない</summary>
         public bool? Copied { get; init; }
         public bool Sample { get; init; }
+        /// <summary>ファイルを書き終わるまで（通知は先に出す）</summary>
+        public Task Saved { get; init; } = Task.CompletedTask;
     }
 
     /// <summary>
@@ -48,6 +51,8 @@ namespace Novasnap.UI
             CloseAll();
             _current = new Toast(info, null);
             _current.Show();
+            // 鳴るのは撮影の通知と「試しに出す」だけ（通知がオフの時と、失敗の知らせでは鳴らさない）
+            if (App.Settings.Toast && info.Error == null && info.Copied != false) Sound.Play();
         }
 
         /// <summary>画像の無い知らせ（失敗など）</summary>
@@ -242,10 +247,14 @@ namespace Novasnap.UI
             Add(Ui.Btn(Loc.T("toast.close"), click: Leave));
             if (i != null)
             {
-                var folder = Ui.Btn(Loc.T("toast.folder"), click: () =>
+                var folder = Ui.Btn(Loc.T("toast.folder"), click: async () =>
                 {
-                    if (!i.Sample) Shell.Reveal(i.Path, i.Path != null ? i.Folder : SavePaths.Root(App.Settings));
                     Leave();
+                    if (i.Sample) return;
+                    // 書き終わる前に開くと、ファイルを選べない
+                    try { await i.Saved; }
+                    catch (Exception) { }   // 失敗は通知を差し替えて知らせる
+                    Shell.Reveal(i.Path, i.Path != null ? i.Folder : SavePaths.Root(App.Settings));
                 });
                 Add(folder);
                 var edit = Ui.Btn(Loc.T("toast.edit"), style: "AccentButton", click: () =>

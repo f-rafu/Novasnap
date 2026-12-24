@@ -83,17 +83,33 @@ namespace Novasnap.Sys
             File.WriteAllBytes(path, bytes);
         }
 
+        /// <summary>画像を読む（写真の向きの記録を反映する）。全部読んでから開くので、元のファイルは掴まない</summary>
         public static BitmapSource Load(string path)
         {
-            using var s = File.OpenRead(path);
+            using var s = new MemoryStream(File.ReadAllBytes(path));
             var frame = BitmapDecoder.Create(s, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
-            var src = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
+            var src = Orient(new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0), Orientation(frame));
             int stride = src.PixelWidth * 4;
             var pixels = new byte[stride * src.PixelHeight];
             src.CopyPixels(pixels, stride, 0);
             var image = BitmapSource.Create(src.PixelWidth, src.PixelHeight, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
             image.Freeze();
             return image;
+        }
+
+        /// <summary>EXIF の向き（1〜8）。記録が無ければ 1</summary>
+        private static int Orientation(BitmapFrame frame)
+        {
+            try { return frame.Metadata is BitmapMetadata m && m.GetQuery("System.Photo.Orientation") is ushort v ? v : 1; }
+            catch (Exception e) when (e is NotSupportedException or ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException) { return 1; }
+        }
+
+        /// <summary>左右を返してから回す</summary>
+        private static BitmapSource Orient(BitmapSource image, int orientation)
+        {
+            int angle = orientation switch { 3 or 4 => 180, 6 or 7 => 90, 5 or 8 => 270, _ => 0 };
+            if (orientation is 2 or 4 or 5 or 7) image = new TransformedBitmap(image, new ScaleTransform(-1, 1));
+            return angle == 0 ? image : new TransformedBitmap(image, new RotateTransform(angle));
         }
 
         /// <summary>クリップボードの画像。無ければ null</summary>

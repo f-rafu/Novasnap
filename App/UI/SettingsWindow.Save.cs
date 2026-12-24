@@ -243,19 +243,87 @@ namespace Novasnap.UI
 
         private void BuildToast()
         {
+            Border sound = null!;
             var monitor = Choice(
                 (Loc.T("notify.monitorCapture"), S.ToastMonitor != "primary", () => { S.ToastMonitor = "capture"; Touch(); }),
                 (Loc.T("notify.monitorPrimary"), S.ToastMonitor == "primary", () => { S.ToastMonitor = "primary"; Touch(); }));
             var test = Ui.Btn(Loc.T("notify.test"), click: TestToast);
 
             Group(Loc.T("notify.group"),
-                Sw(Loc.T("notify.enable"), S.Toast, v => { S.Toast = v; Touch(); }),
+                Sw(Loc.T("notify.enable"), S.Toast, v => { S.Toast = v; Touch(); Enable(sound, v); }),
                 Fld(Loc.T("notify.position"), CornerPicker(), top: true),
                 SliderRow(Loc.T("notify.seconds"), 1, 30, S.ToastSeconds, new AppSettings().ToastSeconds, v => { S.ToastSeconds = v; Touch(); }),
                 Sw(Loc.T("notify.thumbnail"), S.ToastThumbnail, v => { S.ToastThumbnail = v; Touch(); }),
                 Fld(Loc.T("notify.monitor"), monitor),
                 Ui.Note(Loc.T("notify.note")),
                 Buttons(test));
+            sound = SoundGroup();
+            Enable(sound, S.Toast);
+        }
+
+        /// <summary>通知の音。音の選択・音量・試しに出す。自分の音声ファイルの欄は custom の時だけ出す</summary>
+        private Border SoundGroup()
+        {
+            var fileName = Ui.Note("");
+            fileName.Margin = new Thickness(150, 0, 0, 8);
+            fileName.SetResourceReference(TextBlock.ForegroundProperty, "Text2");
+            var failed = Warning();
+            failed.Margin = new Thickness(150, 0, 0, 8);
+            var choose = Ui.Btn(Loc.T("sound.choose"), Ui.IcFolder);
+            var test = Ui.Btn(Loc.T("notify.test"), click: TestToast);
+            var volume = SliderRow(Loc.T("sound.volume"), 0, 100, S.NotifySoundVolume, new AppSettings().NotifySoundVolume,
+                v => { S.NotifySoundVolume = v; Touch(); });
+
+            void Sync()
+            {
+                bool custom = S.NotifySound == Sounds.Custom;
+                var file = S.NotifySoundFile;
+                choose.Visibility = fileName.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+                fileName.Text = file.Length == 0 ? Loc.T("sound.noFile") : Path.GetFileName(file);
+                fileName.ToolTip = file.Length == 0 ? null : file;
+                var error = Sound.Error;
+                failed.Visibility = error == null ? Visibility.Collapsed : Visibility.Visible;
+                failed.Text = error == null ? ""
+                    : error.Missing ? Loc.T("sound.missing", error.Detail!)
+                    : error.Detail == null ? Loc.T("sound.unsupported")
+                    : Loc.T("sound.failed", error.Detail);
+                Enable(volume, S.NotifySound != Sounds.None);
+            }
+
+            // Windows に入っていない音は出さない
+            var ids = Sounds.All.Where(id => !Sounds.Media.Contains(id) || id == S.NotifySound || File.Exists(Sound.MediaPath(id)));
+            var kind = Ui.Combo(ids.Select(id => (id, Sounds.Media.Contains(id) ? Path.GetFileNameWithoutExtension(id) : Loc.T("sound." + id))),
+                S.NotifySound, v =>
+                {
+                    S.NotifySound = v;
+                    Touch();
+                    Sync();
+                    // 選んだ音をその場で聞かせる（自分のファイルは、選んでいなければ鳴らさない）
+                    if (!_snapshot && (v != Sounds.Custom || File.Exists(S.NotifySoundFile))) Sound.Play();
+                }, 230);   // 一番狭い窓でも欠けない幅
+            kind.HorizontalAlignment = HorizontalAlignment.Left;
+
+            choose.Click += (_, _) =>
+            {
+                var d = new OpenFileDialog { Title = Loc.T("dialog.openSound"), Filter = Loc.T("dialog.sounds") + "|*.wav;*.mp3;*.m4a;*.wma" };
+                var dir = Path.GetDirectoryName(S.NotifySoundFile);
+                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) d.InitialDirectory = dir;
+                if (d.ShowDialog(this) != true) return;
+                S.NotifySoundFile = d.FileName;
+                Touch();
+                if (!_snapshot)
+                {
+                    _ = Sound.Prepare(S, reload: true);   // 同じ名前で中身を変えたファイルも読み直す
+                    Sound.Play();
+                }
+                Sync();
+            };
+
+            var buttons = Buttons(test, choose);
+            buttons.Margin = new Thickness(150, 0, 0, 0);
+            _soundSync = Sync;
+            Sync();
+            return Group(Loc.T("sound.group"), Fld(Loc.T("sound.kind"), kind), volume, buttons, fileName, failed);
         }
 
         /// <summary>画面を模した四角の四隅から、通知を出す場所を選ぶ</summary>

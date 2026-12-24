@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Novasnap.Model
@@ -19,11 +20,18 @@ namespace Novasnap.Model
         public static readonly string[] All = { Capture, Full, Window, Pin };
     }
 
-    /// <summary>撮影の効果音（shutter〜chime は内蔵の音、custom は自分の音声ファイル）</summary>
+    /// <summary>通知の音。default は Windows の通知音、custom は自分の音声ファイル、ほかは %WINDIR%\Media のファイル名</summary>
     public static class Sounds
     {
-        public const string Shutter = "shutter", Click = "click", Pop = "pop", Beep = "beep", Chime = "chime", Custom = "custom", None = "none";
-        public static readonly string[] All = { Shutter, Click, Pop, Beep, Chime, Custom, None };
+        public const string Default = "default", Custom = "custom", None = "none";
+        /// <summary>Windows に入っている通知向きの音（無いものは一覧に出さない）</summary>
+        public static readonly string[] Media =
+        {
+            "Windows Notify System Generic.wav", "Windows Notify.wav", "Windows Notify Calendar.wav", "Windows Notify Email.wav",
+            "Windows Notify Messaging.wav", "Windows Balloon.wav", "Windows Message Nudge.wav", "Windows Proximity Notification.wav",
+            "notify.wav", "chimes.wav", "ding.wav",
+        };
+        public static readonly string[] All = Media.Prepend(Default).Append(Custom).Append(None).ToArray();
     }
 
     public sealed class Hotkey
@@ -41,6 +49,8 @@ namespace Novasnap.Model
         public string Language { get; set; } = "auto";
         /// <summary>設定画面を閉じても通知領域に残る</summary>
         public bool CloseToTray { get; set; } = true;
+        /// <summary>画像の右クリックメニューに「Novasnap（編集）」を出す</summary>
+        public bool ImageMenu { get; set; } = true;
 
         // ---- ショートカット ----
         public Hotkey HotkeyCapture { get; set; } = new() { Keys = "PrintScreen" };
@@ -64,13 +74,6 @@ namespace Novasnap.Model
         public bool CopyToClipboard { get; set; } = true;
         /// <summary>全画面の範囲: all = すべての画面 / cursor = カーソルのある画面</summary>
         public string FullScope { get; set; } = "all";
-
-        // ---- 効果音 ----
-        public string CaptureSound { get; set; } = Sounds.Shutter;
-        /// <summary>CaptureSound が custom の時に鳴らす音声ファイル</summary>
-        public string CaptureSoundFile { get; set; } = "";
-        /// <summary>0〜100（%）</summary>
-        public int CaptureSoundVolume { get; set; } = 60;
 
         // ---- 撮影中の簡易パネル ----
         /// <summary>top / bottom / left / right</summary>
@@ -113,6 +116,17 @@ namespace Novasnap.Model
         public bool ToastThumbnail { get; set; } = true;
         /// <summary>capture = 撮った画面 / primary = メインの画面</summary>
         public string ToastMonitor { get; set; } = "capture";
+        /// <summary>通知と一緒に鳴らす音（<see cref="Sounds"/>）</summary>
+        public string NotifySound { get; set; } = Sounds.Default;
+        /// <summary>NotifySound が custom の時に鳴らす音声ファイル</summary>
+        public string NotifySoundFile { get; set; } = "";
+        /// <summary>0〜100（%）</summary>
+        public int NotifySoundVolume { get; set; } = 100;
+
+        /// <summary>前の版の「撮影の効果音」。読んだら引き継いで消す（<see cref="Normalize"/>）</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CaptureSound { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CaptureSoundFile { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? CaptureSoundVolume { get; set; }
 
         // ---- 参考表示 ----
         public int PinOpacity { get; set; } = 100;
@@ -141,6 +155,19 @@ namespace Novasnap.Model
         public string EditorFont { get; set; } = "";
         /// <summary>カラーパネルで使った色（新しい順）</summary>
         public List<string> EditorRecentColors { get; set; } = new();
+
+        /// <summary>エディタで覚える値だけを写す（画像を開くだけの起動が、ほかの設定を古い値で書き戻さないように）</summary>
+        public void CopyEditorFrom(AppSettings from)
+        {
+            EditorPenColor = from.EditorPenColor;
+            EditorPenWidth = from.EditorPenWidth;
+            EditorShapeColor = from.EditorShapeColor;
+            EditorShapeWidth = from.EditorShapeWidth;
+            EditorTextColor = from.EditorTextColor;
+            EditorFontSize = from.EditorFontSize;
+            EditorFont = from.EditorFont;
+            EditorRecentColors = from.EditorRecentColors.ToList();
+        }
 
         public void AddRecentColor(string color) =>
             EditorRecentColors = EditorRecentColors.Prepend(color).Where(IsColor).Distinct(StringComparer.OrdinalIgnoreCase).Take(RecentColorCount).ToList();
@@ -174,9 +201,18 @@ namespace Novasnap.Model
             if (!Modes.All.Contains(LastMode)) LastMode = Modes.Rect;
             if (Format is not ("png" or "jpg" or "bmp")) Format = "png";
             if (FullScope is not ("all" or "cursor")) FullScope = "all";
-            if (!Sounds.All.Contains(CaptureSound)) CaptureSound = Sounds.Shutter;
-            CaptureSoundFile ??= "";
-            CaptureSoundVolume = System.Math.Clamp(CaptureSoundVolume, 0, 100);
+            // 自分のファイルと「鳴らさない」を選んでいた時だけ引き継ぐ（内蔵の音は無くなった）
+            if (CaptureSound is Sounds.Custom or Sounds.None)
+            {
+                NotifySound = CaptureSound;
+                NotifySoundFile = CaptureSoundFile ?? "";
+                NotifySoundVolume = CaptureSoundVolume ?? NotifySoundVolume;
+            }
+            CaptureSound = CaptureSoundFile = null;
+            CaptureSoundVolume = null;
+            if (!Sounds.All.Contains(NotifySound)) NotifySound = Sounds.Default;
+            NotifySoundFile ??= "";
+            NotifySoundVolume = System.Math.Clamp(NotifySoundVolume, 0, 100);
             if (BarPosition is not ("top" or "bottom" or "left" or "right")) BarPosition = "top";
             if (ToastPosition is not ("tl" or "tr" or "bl" or "br")) ToastPosition = "br";
             if (FolderOrder is not ("month-app" or "app-month")) FolderOrder = "month-app";

@@ -1,192 +1,158 @@
 using System;
 using System.IO;
 using System.Media;
+using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Media;
+using Microsoft.Win32;
 using Novasnap.Model;
+using Windows.Media.MediaProperties;
+using Windows.Media.Transcoding;
+using Windows.Storage.Streams;
 
 namespace Novasnap.Sys
 {
     /// <summary>
-    /// 撮影の効果音。内蔵の音はその場で波形を作る（音声ファイルは持たない）。
-    /// 撮影を止めないように、鳴り終わりを待たない。失敗は記録するだけ
+    /// 通知の音。選んだ音は起動時と設定を変えた時に裏で 1 回だけ読んで持っておき、鳴らす時は Play するだけ（遅れないように）。
+    /// 失敗は記録するだけ。画面のスレッドから使う
     /// </summary>
     public static class Sound
     {
-        private const int Rate = 44100;
+        private const int MaxSeconds = 10;
 
-        private static readonly object Gate = new();
+        /// <summary>読めなかった理由。Missing はファイルが無い時（Detail は名前）。無くもないのに Detail が null なら、壊れているか対応していない形式</summary>
+        public sealed record Failure(bool Missing, string? Detail);
+
+        private static (string Id, string File) _source;
+        private static int _volume;
+        private static Task<(Wav.Pcm? Pcm, Failure? Failure)>? _decoded;
+        private static Task<SoundPlayer?> _player = Task.FromResult<SoundPlayer?>(null);
         /// <summary>鳴り終わる前に回収されないように持つ</summary>
-        private static SoundPlayer? _player;
-        /// <summary>自分の音声ファイル用。画面のスレッドで使う</summary>
-        private static MediaPlayer? _media;
-        private static int _mediaVolume;
+        private static SoundPlayer? _playing;
 
-        /// <summary>設定どおりに鳴らす</summary>
-        public static void Play(AppSettings s) => Play(s.CaptureSound, s.CaptureSoundFile, s.CaptureSoundVolume);
+        /// <summary>今の設定の音が読めなかった理由（読めていれば null）。読めない時は Windows の通知音を鳴らす</summary>
+        public static Failure? Error { get; private set; }
 
-        private static void Play(string id, string file, int volume)
+        /// <summary>読み終わった（画面のスレッドで呼ぶ）</summary>
+        public static event Action? Loaded;
+
+        /// <summary>%WINDIR%\Media の音の場所</summary>
+        public static string MediaPath(string name) =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media", name);
+
+        /// <summary>設定の音を読んでおく。同じなら何もしない。reload はファイルを選び直した時</summary>
+        public static Task<SoundPlayer?> Prepare(AppSettings s, bool reload = false)
         {
-            if (App.SnapshotMode || id == Sounds.None || volume <= 0) return;
-            try
+            var source = (s.NotifySound, s.NotifySound == Sounds.Custom ? s.NotifySoundFile : "");
+            bool decode = reload || _decoded == null || source != _source;
+            if (!decode && s.NotifySoundVolume == _volume) return _player;
+            if (decode)
             {
-                if (id == Sounds.Custom)
-                {
-                    if (File.Exists(file))
-                    {
-                        PlayFile(file, volume);
-                        return;
-                    }
-                    id = Sounds.Shutter;
-                }
-                PlayBuiltIn(id, volume);
+                _source = source;
+                Error = null;
+                var (id, file) = source;
+                _decoded = Task.Run(() => LoadAsync(id, file));
             }
-            catch (Exception e) { App.Log(e); }
+            _volume = s.NotifySoundVolume;
+            return _player = MakeAsync(_decoded!, _volume);
         }
 
-        private static void PlayFile(string file, int volume)
+        /// <summary>設定どおりに鳴らす（鳴り終わりは待たない）</summary>
+        public static void Play()
         {
-            if (_media == null)
+            var s = App.Settings;
+            if (App.SnapshotMode || s.NotifySound == Sounds.None || s.NotifySoundVolume <= 0) return;
+            // 読み終わっていればその場で鳴る。まだなら読み終わってから
+            Prepare(s).ContinueWith(t =>
             {
-                _media = new MediaPlayer();
-                // 開けないファイルは、ここに来る
-                _media.MediaFailed += (_, e) =>
+                try
                 {
-                    App.Log(e.ErrorException);
-                    PlayBuiltIn(Sounds.Shutter, _mediaVolume);
-                };
-            }
-            _mediaVolume = volume;
-            _media.Close();
-            _media.Open(new Uri(Path.GetFullPath(file)));
-            _media.Volume = volume / 100.0;
-            _media.Play();
-        }
-
-        private static void PlayBuiltIn(string id, int volume) => Task.Run(() =>
-        {
-            try
-            {
-                var player = new SoundPlayer(new MemoryStream(Wave(id, volume)));
-                lock (Gate)
-                {
-                    _player = player;
+                    if (t.Result is not { } player) return;
+                    _playing = player;
                     player.Play();
                 }
-            }
-            catch (Exception e) { App.Log(e); }
-        });
-
-        // =====================================================================
-        // 内蔵の音（16bit PCM / モノラルの WAV）
-        // =====================================================================
-
-        internal static byte[] Wave(string id, int volume)
-        {
-            var samples = id switch
-            {
-                Sounds.Click => Click(),
-                Sounds.Pop => Pop(),
-                Sounds.Beep => Beep(),
-                Sounds.Chime => Chime(),
-                _ => Shutter(),
-            };
-            double gain = Math.Clamp(volume, 0, 100) / 100.0;
-            var stream = new MemoryStream(44 + samples.Length * 2);
-            using (var w = new BinaryWriter(stream))
-            {
-                int size = samples.Length * 2;
-                w.Write("RIFF"u8);
-                w.Write(36 + size);
-                w.Write("WAVE"u8);
-                w.Write("fmt "u8);
-                w.Write(16);
-                w.Write((short)1);      // PCM
-                w.Write((short)1);      // モノラル
-                w.Write(Rate);
-                w.Write(Rate * 2);      // 1 秒のバイト数
-                w.Write((short)2);      // 1 標本のバイト数
-                w.Write((short)16);
-                w.Write("data"u8);
-                w.Write(size);
-                foreach (var v in samples) w.Write((short)Math.Round(Math.Clamp(v * gain, -1, 1) * short.MaxValue));
-            }
-            return stream.ToArray();
+                catch (Exception e) { App.Log(e); }
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
 
-        private static double[] Silence(double seconds) => new double[(int)(seconds * Rate)];
-
-        /// <summary>start 秒の所から length 秒ぶん、wave(経過秒) を足す。頭と尻はなめらかにする（プツッと鳴らないように）</summary>
-        private static void Add(double[] to, double start, double length, Func<double, double> wave)
+        /// <summary>音量を掛けて、鳴らすだけの状態にする</summary>
+        private static async Task<SoundPlayer?> MakeAsync(Task<(Wav.Pcm? Pcm, Failure? Failure)> decoded, int volume)
         {
-            int from = (int)(start * Rate), count = (int)(length * Rate);
-            for (int i = 0; i < count && from + i < to.Length; i++)
+            try
             {
-                double t = (double)i / Rate;
-                double edge = Math.Min(1, Math.Min(t / 0.001, (length - t) / 0.004));
-                to[from + i] += wave(t) * Math.Max(0, edge);
-            }
-        }
-
-        /// <summary>カメラのシャッター: 短いノイズ 2 発（開く・閉じる）</summary>
-        private static double[] Shutter()
-        {
-            var s = Silence(0.15);
-            var random = new Random(1);
-            void Burst(double start, double length, double level, double decay)
-            {
-                double low = 0;
-                Add(s, start, length, t =>
+                var (pcm, failure) = await decoded.ConfigureAwait(false);
+                SoundPlayer? player = null;
+                if (pcm != null)
                 {
-                    double noise = random.NextDouble() * 2 - 1;
-                    low += (noise - low) * 0.45;   // 高すぎる成分を少し丸める
-                    return low * level * Math.Exp(-t / decay);
+                    player = new SoundPlayer(new MemoryStream(Wav.Write(pcm, volume)));
+                    player.Load();
+                }
+                _ = System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    if (decoded != _decoded) return;
+                    Error = failure;
+                    Loaded?.Invoke();
                 });
+                return player;
             }
-            Burst(0, 0.045, 0.95, 0.010);
-            Burst(0.075, 0.065, 0.75, 0.016);
-            return s;
-        }
-
-        private static double[] Click()
-        {
-            var s = Silence(0.04);
-            var random = new Random(2);
-            Add(s, 0, 0.035, t => (Math.Sin(2 * Math.PI * 2100 * t) * 0.6 + (random.NextDouble() * 2 - 1) * 0.25) * Math.Exp(-t / 0.005));
-            return s;
-        }
-
-        /// <summary>音程が下がる短い音</summary>
-        private static double[] Pop()
-        {
-            const double length = 0.1;
-            var s = Silence(length);
-            // 900Hz から 250Hz へ。位相は周波数を積み上げる
-            double phase = 0;
-            Add(s, 0, length, t =>
+            catch (Exception e)
             {
-                phase += 2 * Math.PI * (900 - 650 * t / length) / Rate;
-                return Math.Sin(phase) * 0.8 * Math.Exp(-t / 0.04);
-            });
-            return s;
+                App.Log(e);
+                return null;
+            }
         }
 
-        private static double[] Beep()
+        private static async Task<(Wav.Pcm?, Failure?)> LoadAsync(string id, string file)
         {
-            var s = Silence(0.2);
-            Add(s, 0, 0.07, t => Math.Sin(2 * Math.PI * 880 * t) * 0.45);
-            Add(s, 0.1, 0.09, t => Math.Sin(2 * Math.PI * 1175 * t) * 0.45);
-            return s;
+            if (id == Sounds.None) return (null, null);
+            Failure? failure = null;
+            // 自分のファイルを選んでいない時は、黙って Windows の通知音
+            if (id != Sounds.Default && !(id == Sounds.Custom && file.Length == 0))
+            {
+                var path = id == Sounds.Custom ? file : MediaPath(id);
+                if (!File.Exists(path)) failure = new Failure(true, Path.GetFileName(path));
+                else
+                {
+                    try { return (await DecodeAsync(path).ConfigureAwait(false), null); }
+                    catch (Exception e)
+                    {
+                        App.Log(e);
+                        failure = new Failure(false, e is InvalidDataException ? null : e.Message);
+                    }
+                }
+            }
+            try { return (await DecodeAsync(WindowsSound()).ConfigureAwait(false), failure); }
+            catch (Exception e)
+            {
+                App.Log(e);
+                return (null, failure ?? new Failure(false, e.Message));
+            }
         }
 
-        /// <summary>やわらかい鈴: 倍音を重ねてゆっくり消える</summary>
-        private static double[] Chime()
+        /// <summary>Windows の「通知」に割り当てられている音</summary>
+        private static string WindowsSound()
         {
-            const double length = 0.7;
-            var s = Silence(length);
-            foreach (var (frequency, level, decay) in new[] { (1046.5, 0.45, 0.22), (2093.0, 0.18, 0.14), (2889.0, 0.10, 0.08) })
-                Add(s, 0, length, t => Math.Sin(2 * Math.PI * frequency * t) * level * Math.Min(1, t / 0.006) * Math.Exp(-t / decay));
-            return s;
+            using var key = Registry.CurrentUser.OpenSubKey(@"AppEvents\Schemes\Apps\.Default\Notification.Default\.Current");
+            return key?.GetValue("") is string path && File.Exists(path) ? path : MediaPath(Sounds.Media[0]);
+        }
+
+        /// <summary>wav・mp3・m4a・wma を 16bit PCM にする</summary>
+        private static async Task<Wav.Pcm> DecodeAsync(string path)
+        {
+            using var input = File.OpenRead(path);
+            using var output = new InMemoryRandomAccessStream();
+            var profile = MediaEncodingProfile.CreateWav(AudioEncodingQuality.High);
+            profile.Audio = AudioEncodingProperties.CreatePcm(44100, 2, 16);
+            // 長い曲を選んでも読み過ぎない（先頭の無音を切る分の余裕を持つ）
+            var transcoder = new MediaTranscoder { TrimStopTime = TimeSpan.FromSeconds(MaxSeconds * 3) };
+            var job = await transcoder.PrepareStreamTranscodeAsync(input.AsRandomAccessStream(), output, profile);
+            if (!job.CanTranscode) throw new InvalidDataException(job.FailureReason.ToString());
+            await job.TranscodeAsync();
+
+            var wav = new byte[output.Size];
+            output.Seek(0);
+            await output.AsStreamForRead().ReadExactlyAsync(wav).ConfigureAwait(false);
+            var pcm = Wav.Trim(Wav.Read(wav), MaxSeconds);
+            return pcm.Samples.Length > 0 ? pcm : throw new InvalidDataException("no audio data");
         }
     }
 }

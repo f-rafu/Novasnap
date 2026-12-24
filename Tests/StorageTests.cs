@@ -18,9 +18,10 @@ public sealed class StorageTests : IDisposable
         {
             Language = "ko",
             HotkeyCapture = new Hotkey { Keys = "Ctrl+Shift+A", Swallow = false },
-            CaptureSound = Sounds.Custom,
-            CaptureSoundFile = @"D:\音\shot.mp3",
-            CaptureSoundVolume = 35,
+            NotifySound = Sounds.Custom,
+            NotifySoundFile = @"D:\音\shot.mp3",
+            NotifySoundVolume = 35,
+            ImageMenu = false,
             BarModes = new() { Modes.Free, Modes.Rect },
             MainFolder = "全体",
             SaveDir = @"D:\画像",
@@ -37,7 +38,8 @@ public sealed class StorageTests : IDisposable
         Assert.Equal("Ctrl+Shift+A", r.HotkeyCapture.Keys);
         Assert.False(r.HotkeyCapture.Swallow);
         Assert.Equal("Shift+PrintScreen", r.HotkeyFull.Keys);
-        Assert.Equal((Sounds.Custom, @"D:\音\shot.mp3", 35), (r.CaptureSound, r.CaptureSoundFile, r.CaptureSoundVolume));
+        Assert.Equal((Sounds.Custom, @"D:\音\shot.mp3", 35), (r.NotifySound, r.NotifySoundFile, r.NotifySoundVolume));
+        Assert.False(r.ImageMenu);
         Assert.Equal(new[] { Modes.Free, Modes.Rect }, r.BarModes);
         Assert.Equal("全体", r.MainFolder);
         Assert.Equal(@"D:\画像", r.SaveDir);
@@ -145,15 +147,47 @@ public sealed class StorageTests : IDisposable
     [Fact]
     public void NormalizeFixesSoundValues()
     {
-        var bad = new AppSettings { CaptureSound = "bang", CaptureSoundFile = null!, CaptureSoundVolume = -5 }.Normalize();
-        Assert.Equal((Sounds.Shutter, "", 0), (bad.CaptureSound, bad.CaptureSoundFile, bad.CaptureSoundVolume));
-        Assert.Equal(100, new AppSettings { CaptureSoundVolume = 999 }.Normalize().CaptureSoundVolume);
-        Assert.Equal(Sounds.Shutter, new AppSettings { CaptureSound = null! }.Normalize().CaptureSound);
+        var bad = new AppSettings { NotifySound = "shutter", NotifySoundFile = null!, NotifySoundVolume = -5 }.Normalize();
+        Assert.Equal((Sounds.Default, "", 0), (bad.NotifySound, bad.NotifySoundFile, bad.NotifySoundVolume));
+        Assert.Equal(100, new AppSettings { NotifySoundVolume = 999 }.Normalize().NotifySoundVolume);
+        Assert.Equal(Sounds.Default, new AppSettings { NotifySound = null! }.Normalize().NotifySound);
         // 知っている id はそのまま
-        Assert.All(Sounds.All, id => Assert.Equal(id, new AppSettings { CaptureSound = id }.Normalize().CaptureSound));
+        Assert.All(Sounds.All, id => Assert.Equal(id, new AppSettings { NotifySound = id }.Normalize().NotifySound));
 
         var defaults = new AppSettings();
-        Assert.Equal((Sounds.Shutter, "", 60), (defaults.CaptureSound, defaults.CaptureSoundFile, defaults.CaptureSoundVolume));
+        Assert.Equal((Sounds.Default, "", 100), (defaults.NotifySound, defaults.NotifySoundFile, defaults.NotifySoundVolume));
+        Assert.True(defaults.ImageMenu);
+
+        // 前の版で選んでいた自分のファイルは引き継ぐ。内蔵の音は Windows の通知音になる
+        var old = new AppSettings { CaptureSound = Sounds.Custom, CaptureSoundFile = @"D:\a.wav", CaptureSoundVolume = 40 }.Normalize();
+        Assert.Equal((Sounds.Custom, @"D:\a.wav", 40), (old.NotifySound, old.NotifySoundFile, old.NotifySoundVolume));
+        Assert.Null(old.CaptureSound);
+        Assert.Equal(Sounds.Default, new AppSettings { CaptureSound = "shutter" }.Normalize().NotifySound);
+    }
+
+    [Fact]
+    public void SaveEditorWritesOnlyEditorValues()
+    {
+        var path = _dir.File("settings.json");
+        Storage.Save(new AppSettings { Language = "ko", ToastSeconds = 9 }, path);
+        // 起動した時の古い値を持ったまま、エディタで色と太さを変えた
+        var old = new AppSettings { Language = "en", ToastSeconds = 2, EditorPenColor = "#FF00FF00", EditorFontSize = 40 };
+        old.AddRecentColor("#FF112233");
+        Storage.SaveEditor(old, path);
+
+        var r = Storage.Load(path);
+        Assert.Equal(("ko", 9), (r.Language, r.ToastSeconds));
+        Assert.Equal(("#FF00FF00", 40.0), (r.EditorPenColor, r.EditorFontSize));
+        Assert.Equal(new[] { "#FF112233" }, r.EditorRecentColors);
+    }
+
+    [Fact]
+    public void SaveEditorKeepsUnreadableFile()
+    {
+        // 読めない時に、既定の値で上書きしない
+        var path = _dir.Write("settings.json", "{ \"Language\": ");
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => Storage.SaveEditor(new AppSettings(), path));
+        Assert.Equal("{ \"Language\": ", File.ReadAllText(path));
     }
 
     [Fact]

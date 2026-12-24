@@ -37,6 +37,8 @@ namespace Novasnap.UI
         private bool _tabLock;
         private bool _capturing;
         private bool _closed;
+        /// <summary>通知の音を読み終わった時に直す所（通知のタブを出している間だけ）</summary>
+        private Action? _soundSync;
 
         public SettingsWindow(bool snapshot = false)
         {
@@ -58,9 +60,13 @@ namespace Novasnap.UI
             };
             Loaded += (_, _) => FocusTab();
             Closed += (_, _) => _closed = true;
+            Sound.Loaded += OnSoundLoaded;
+            Closed += (_, _) => Sound.Loaded -= OnSoundLoaded;
 
             Rebuild();
         }
+
+        private void OnSoundLoaded() => _soundSync?.Invoke();
 
         public void ShowTab(string tab)
         {
@@ -240,6 +246,7 @@ namespace Novasnap.UI
         {
             _body.Children.Clear();
             _strips.Clear();
+            _soundSync = null;
             switch (_tab)
             {
                 case "keys": BuildKeys(); break;
@@ -259,7 +266,7 @@ namespace Novasnap.UI
         // =====================================================================
 
         /// <summary>まとまり 1 つ（Card）。題 + 中身</summary>
-        private void Group(string title, params UIElement[] kids)
+        private Border Group(string title, params UIElement[] kids)
         {
             var sp = new StackPanel();
             var t = Ui.Text(title, "Text2", 12, bold: true);
@@ -270,6 +277,7 @@ namespace Novasnap.UI
             var card = Ui.Card(sp, new Thickness(0, 0, 0, 14));
             card.Padding = new Thickness(18, 16, 18, 10);
             _body.Children.Add(card);
+            return card;
         }
 
         /// <summary>見出し + 入力の 1 行（見出しは 150 幅）。top は中身が何段もある時</summary>
