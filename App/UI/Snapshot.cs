@@ -19,7 +19,7 @@ namespace Novasnap.UI
 {
     /// <summary>
     /// 見た目の確認用。画面外で開いて PNG に保存して終わる（中身は見本。保存・キーの監視はしない）。
-    /// --snapshot out.png --view settings-general|keys|capture|save|toast|pin|look / overlay-rect|window|full|free|snap / toast / editor|editor-text|editor-color / pin / pin-menu
+    /// --snapshot out.png --view settings-general|keys|capture|save|toast|pin|look / overlay-rect|window|full|free|snap / toast / editor|editor-text|editor-color / pin / pin-hover|pin-hover-white / pin-menu
     /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--nav top] [--bar bottom|left|right] [--end（設定画面を一番下まで送る）] [--width 窓の幅]
     /// </summary>
     internal static class Snapshot
@@ -61,6 +61,9 @@ namespace Novasnap.UI
                 w = EditorWindow.ForSnapshot(SampleImage(960, 540), view);
             else if (view == "pin")
                 w = PinWindow.ForSnapshot(SampleImage(480, 270));
+            else if (view is "pin-hover" or "pin-hover-white")
+                // 右上のボタンが、暗い画像でも白い画像でも読めるかを見る
+                w = PinWindow.ForSnapshot(view == "pin-hover" ? SampleImage(480, 270) : White(480, 270), hover: true);
             else if (view == "pin-menu")
             {
                 s.PinOpacity = 70;   // 一番近い項目にチェックが付くのも見る
@@ -172,6 +175,13 @@ namespace Novasnap.UI
                 Text("10:15", 1216, 690, 14, Brushes.White);
                 dc.Pop();
             }
+            return ImageIo.Render(visual, width, height);
+        }
+
+        private static BitmapSource White(int width, int height)
+        {
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen()) dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, width, height));
             return ImageIo.Render(visual, width, height);
         }
 

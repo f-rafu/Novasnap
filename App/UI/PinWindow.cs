@@ -19,7 +19,8 @@ namespace Novasnap.UI
 {
     /// <summary>
     /// 参考表示: 撮った画像を画面に貼って置く小さい窓（保存はしない）。
-    /// ドラッグで移動・ホイールで拡大縮小・Ctrl+ホイールで透け具合・Esc で閉じる・右クリックでメニュー
+    /// 普通の窓として扱う（タスクバー・Alt+Tab に出る）が、タイトルの帯は無く全面が画像。最小化と閉じるは乗せた時だけ右上に出す。
+    /// ドラッグで移動・ホイールで拡大縮小・Ctrl+ホイールで透け具合・Ctrl+M で最小化・Esc で閉じる・右クリックでメニュー
     /// </summary>
     public sealed class PinWindow : Window
     {
@@ -31,6 +32,8 @@ namespace Novasnap.UI
         private readonly Image _view;
         private readonly TextBlock _badgeText;
         private readonly Border _badge;
+        /// <summary>右上の最小化・閉じる</summary>
+        private readonly Border _caption;
         private double _zoom = 1;
         private bool _offscreen;
         /// <summary>右クリックメニューに、今の値を映す</summary>
@@ -71,7 +74,13 @@ namespace Novasnap.UI
             }
         }
 
-        public static PinWindow ForSnapshot(BitmapSource image) => new(image, null) { _offscreen = true };
+        /// <summary>見た目の確認用。hover はマウスを乗せた時の形</summary>
+        public static PinWindow ForSnapshot(BitmapSource image, bool hover = false)
+        {
+            var w = new PinWindow(image, null) { _offscreen = true };
+            if (hover) w.Loaded += (_, _) => w.ShowCaption(true);
+            return w;
+        }
 
         /// <summary>見た目の確認用。開く時と同じように今の値を映したメニュー</summary>
         public ContextMenu MenuForSnapshot()
@@ -84,12 +93,11 @@ namespace Novasnap.UI
         {
             var s = App.Settings;
             _image = image;
-            Title = "Novasnap";
+            Title = Loc.T("pin.title", image.PixelWidth, image.PixelHeight);
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
-            ResizeMode = ResizeMode.NoResize;
-            ShowInTaskbar = false;
+            ResizeMode = ResizeMode.CanMinimize;
             Topmost = true;
             SizeToContent = SizeToContent.WidthAndHeight;
             SetResourceReference(FontFamilyProperty, "UiFont");
@@ -97,7 +105,8 @@ namespace Novasnap.UI
             Look.Language(this);
 
             _view = new Image { Source = image, Stretch = Stretch.Fill, Width = image.PixelWidth, Height = image.PixelHeight };
-            var frame = new Border { Child = _view, BorderThickness = new Thickness(s.PinBorder ? 1 : 0) };
+            // 画像がボタンより小さくても、枠と画像の位置は変えない
+            var frame = new Border { Child = _view, BorderThickness = new Thickness(s.PinBorder ? 1 : 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
             frame.SetResourceReference(Border.BorderBrushProperty, "Accent");
             if (s.PinBorder) frame.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Opacity = 0.5 };
 
@@ -109,15 +118,17 @@ namespace Novasnap.UI
             var root = new Grid { Margin = new Thickness(Pad) };
             root.Children.Add(frame);
             root.Children.Add(_badge);
+            _caption = Caption();
+            root.Children.Add(_caption);
             Content = root;
+            MouseEnter += (_, _) => ShowCaption(true);
+            MouseLeave += (_, _) => ShowCaption(false);
             Opacity = s.PinOpacity / 100.0;
             ContextMenu = Menu();
 
             SourceInitialized += (_, _) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
-                long ex = Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE).ToInt64();
-                Native.SetWindowLongPtr(h, Native.GWL_EXSTYLE, new IntPtr(ex | Native.WS_EX_TOOLWINDOW));
                 if (_offscreen) return;
                 var p = at ?? Center();
                 Native.SetWindowPos(h, Native.HWND_TOPMOST, p.X, p.Y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
@@ -140,6 +151,53 @@ namespace Novasnap.UI
                 else SetZoom(_zoom * (e.Delta > 0 ? 1.1 : 1 / 1.1));
             };
             KeyDown += OnKey;
+        }
+
+        /// <summary>
+        /// 右上の最小化・閉じる。画像の明るさに関係なく読めるように、透けない地と縁と影を持つ箱に載せる。
+        /// キーボードは Ctrl+M / Esc があるので、フォーカスは取らない
+        /// </summary>
+        private Border Caption()
+        {
+            Button Make(string glyph, string key, string hover, Action act)
+            {
+                var style = new Style(typeof(Button), (Style)FindResource("GhostButton"));
+                style.Setters.Add(new Setter(ForegroundProperty, new DynamicResourceExtension("Text")));
+                var over = new Trigger { Property = IsMouseOverProperty, Value = true };
+                over.Setters.Add(new Setter(ForegroundProperty, new DynamicResourceExtension(hover)));
+                style.Triggers.Add(over);
+                var b = new Button { Style = style, Width = 30, Height = 26, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), ToolTip = Loc.T(key), Focusable = false };
+                Glyphs.Put(b, glyph, stroke: 1.8);
+                Ui.AutomationName(b, Loc.T(key));
+                b.Click += (_, _) => act();
+                return b;
+            }
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(Make(Glyphs.Minimize, "pin.minimize", "Text", Minimize));
+            row.Children.Add(Make(Glyphs.Close, "pin.close", "Danger", Close));
+            var box = new Border
+            {
+                Child = row, Padding = new Thickness(2), Margin = new Thickness(6), BorderThickness = new Thickness(1), Cursor = Cursors.Arrow,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0, IsHitTestVisible = false,
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 10, ShadowDepth = 1, Opacity = 0.6 },
+            };
+            box.SetResourceReference(Border.BackgroundProperty, "Bg1");
+            box.SetResourceReference(Border.BorderBrushProperty, "Line2");
+            box.CornerRadius = Ui.Radius("RadiusM");
+            return box;
+        }
+
+        private void ShowCaption(bool on)
+        {
+            _caption.IsHitTestVisible = on;
+            _caption.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, TimeSpan.FromMilliseconds(120)));
+        }
+
+        private void Minimize()
+        {
+            // 戻した時に出たままにしない
+            ShowCaption(false);
+            WindowState = WindowState.Minimized;
         }
 
         /// <summary>撮った場所が無い時は、カーソルのある画面の中央</summary>
@@ -192,6 +250,7 @@ namespace Novasnap.UI
                 case Key.C when ctrl: _ = ImageIo.CopyAsync(_image); break;
                 case Key.S when ctrl: SaveAs(); break;
                 case Key.E when ctrl: Edit(); break;
+                case Key.M when ctrl: Minimize(); break;
                 case Key.D0: case Key.NumPad0: SetZoom(1); break;
                 case Key.Add: case Key.OemPlus: SetZoom(_zoom * 1.1); break;
                 case Key.Subtract: case Key.OemMinus: SetZoom(_zoom / 1.1); break;
@@ -233,6 +292,7 @@ namespace Novasnap.UI
             top.IsCheckable = true;
             top.Click += (_, _) => Topmost = top.IsChecked;
             menu.Items.Add(new Separator());
+            Item("pin.minimize", Minimize, "Ctrl+M");
             Item("pin.close", Close, "Esc");
             Item("pin.closeAll", CloseAll);
 
