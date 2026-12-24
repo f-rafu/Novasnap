@@ -7,6 +7,7 @@
   "common.close": "닫기",
 
   "shell.edit": "Novasnap(편집)",
+  "shell.pin": "Novasnap(참고 이미지)",
 
   "tray.capture": "캡처",
   "tray.full": "전체 화면 캡처",
@@ -144,8 +145,8 @@
   "general.langNote": "언어 폴더에 <언어 코드>.json을 넣으면 언어를 추가하거나 문구를 고칠 수 있습니다.",
   "general.openLangDir": "언어 폴더 열기",
   "general.explorer": "파일 탐색기",
-  "general.imageMenu": "이미지의 오른쪽 클릭 메뉴에 “Novasnap(편집)” 표시",
-  "general.imageMenuNote": "Windows 11의 새 메뉴에서는 “추가 옵션 표시”와 “연결 프로그램”에 나타납니다.",
+  "general.imageMenu": "이미지의 오른쪽 클릭 메뉴에 “Novasnap(편집)”, “Novasnap(참고 이미지)” 표시",
+  "general.imageMenuNote": "Windows 11의 새 메뉴에서는 “추가 옵션 표시”에 나타납니다(편집은 “연결 프로그램”에도 나타납니다).",
   "general.imageMenuFailed": "등록할 수 없음: {0}",
 
   "keys.group": "단축키",

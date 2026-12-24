@@ -7,6 +7,7 @@
   "common.close": "閉じる",
 
   "shell.edit": "Novasnap（編集）",
+  "shell.pin": "Novasnap（参考画像）",
 
   "tray.capture": "撮影",
   "tray.full": "全画面を撮る",
@@ -144,8 +145,8 @@
   "general.langNote": "言語フォルダに <言語コード>.json を置くと、言語を足せる・文字を直せる。",
   "general.openLangDir": "言語フォルダを開く",
   "general.explorer": "エクスプローラー",
-  "general.imageMenu": "画像の右クリックメニューに「Novasnap（編集）」を出す",
-  "general.imageMenuNote": "Windows 11 の新しいメニューでは「その他のオプションを確認」の中と「プログラムから開く」に出る。",
+  "general.imageMenu": "画像の右クリックメニューに「Novasnap（編集）」「Novasnap（参考画像）」を出す",
+  "general.imageMenuNote": "Windows 11 の新しいメニューでは「その他のオプションを確認」の中に出る（編集は「プログラムから開く」にも出る）。",
   "general.imageMenuFailed": "登録できなかった: {0}",
 
   "keys.group": "ショートカットキー",

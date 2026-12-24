@@ -7,6 +7,7 @@
   "common.close": "关闭",
 
   "shell.edit": "Novasnap（编辑）",
+  "shell.pin": "Novasnap（参考图）",
 
   "tray.capture": "截图",
   "tray.full": "截取全屏",
@@ -144,8 +145,8 @@
   "general.langNote": "在语言文件夹中放入 <语言代码>.json，即可添加语言或修改文字。",
   "general.openLangDir": "打开语言文件夹",
   "general.explorer": "文件资源管理器",
-  "general.imageMenu": "在图片的右键菜单中显示“Novasnap（编辑）”",
-  "general.imageMenuNote": "在 Windows 11 的新菜单中，它位于“显示更多选项”和“打开方式”里。",
+  "general.imageMenu": "在图片的右键菜单中显示“Novasnap（编辑）”和“Novasnap（参考图）”",
+  "general.imageMenuNote": "在 Windows 11 的新菜单中，它们位于“显示更多选项”里（编辑也在“打开方式”里）。",
   "general.imageMenuFailed": "无法注册：{0}",
 
   "keys.group": "快捷键",

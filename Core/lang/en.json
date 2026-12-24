@@ -7,6 +7,7 @@
   "common.close": "Close",
 
   "shell.edit": "Novasnap (Edit)",
+  "shell.pin": "Novasnap (Pin)",
 
   "tray.capture": "Capture",
   "tray.full": "Capture full screen",
@@ -144,8 +145,8 @@
   "general.langNote": "Put <language code>.json in the language folder to add a language or change wording.",
   "general.openLangDir": "Open language folder",
   "general.explorer": "File Explorer",
-  "general.imageMenu": "Add “Novasnap (Edit)” to the right-click menu of images",
-  "general.imageMenuNote": "In the new Windows 11 menu, it appears under “Show more options” and “Open with”.",
+  "general.imageMenu": "Add “Novasnap (Edit)” and “Novasnap (Pin)” to the right-click menu of images",
+  "general.imageMenuNote": "In the new Windows 11 menu, they appear under “Show more options” (Edit is also under “Open with”).",
   "general.imageMenuFailed": "Could not register: {0}",
 
   "keys.group": "Keyboard shortcuts",

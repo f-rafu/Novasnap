@@ -8,11 +8,13 @@ using System.Threading.Tasks;
 
 namespace Novasnap
 {
-    /// <summary>「Novasnap（編集）」で開くファイルのパスを、常駐している方へ渡す（名前付きパイプ）</summary>
+    /// <summary>右クリックの「Novasnap（編集）」「Novasnap（参考画像）」で開くファイルのパスを、常駐している方へ渡す（名前付きパイプ）</summary>
     public static class EditPipe
     {
         /// <summary>サインインしている画面ごとに分ける</summary>
         public static string Name => "Novasnap_Edit_" + Process.GetCurrentProcess().SessionId;
+        /// <summary>参考画像として開く方</summary>
+        public static string PinName => "Novasnap_Pin_" + Process.GetCurrentProcess().SessionId;
 
         /// <summary>受け始める。戻った時には渡せる。open は別のスレッドから呼ぶ</summary>
         public static IDisposable Listen(string name, Action<string> open, Action<Exception>? failed = null)

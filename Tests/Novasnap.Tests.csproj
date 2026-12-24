@@ -17,4 +17,8 @@
     <ProjectReference Include="..\Core\Novasnap.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\App\Sys\ShellMenu.cs" Link="ShellMenu.cs" />
+  </ItemGroup>
+
 </Project>

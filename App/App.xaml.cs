@@ -24,8 +24,9 @@ namespace Novasnap
         private static SettingsWindow? _settings;
         private static DispatcherTimer? _saveTimer;
         private IDisposable? _editPipe;
-        /// <summary>常駐せず、--edit の画像の編集画面だけを開いている</summary>
-        private static bool _editOnly;
+        private IDisposable? _pinPipe;
+        /// <summary>常駐せず、--edit / --pin の画像の窓（編集・参考表示）だけを開いている</summary>
+        private static bool _standalone;
 
         public static AppSettings Settings { get; private set; } = new();
 
@@ -48,10 +49,10 @@ namespace Novasnap
                 return;
             }
 
-            int edit = Array.IndexOf(e.Args, "--edit");
-            if (edit >= 0 && edit + 1 < e.Args.Length)
+            int file = Array.FindIndex(e.Args, a => a is "--edit" or "--pin");
+            if (file >= 0 && file + 1 < e.Args.Length)
             {
-                Edit(e.Args[edit + 1]);
+                OpenFromShell(e.Args[file + 1], pin: e.Args[file] == "--pin");
                 return;
             }
 
@@ -73,7 +74,11 @@ namespace Novasnap
             HotkeyHook.Apply(Settings);
             HotkeyHook.Start();
             _ = Sound.Prepare(Settings);
-            try { _editPipe = EditPipe.Listen(EditPipe.Name, path => Dispatcher.BeginInvoke(() => OpenImage(path)), Log); }
+            try
+            {
+                _editPipe = EditPipe.Listen(EditPipe.Name, path => Dispatcher.BeginInvoke(() => OpenImage(path)), Log);
+                _pinPipe = EditPipe.Listen(EditPipe.PinName, path => Dispatcher.BeginInvoke(() => PinImage(path)), Log);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log(ex); }
             AutoStart.Repair(Environment.ProcessPath!);
             SessionEnding += (_, _) => EndSession();
@@ -81,35 +86,36 @@ namespace Novasnap
         }
 
         /// <summary>
-        /// --edit（画像の右クリックの「Novasnap（編集）」）。常駐がいればパスを渡して終わり、
-        /// いなければ編集画面だけを開く（通知領域・キーの監視なし。閉じたら終わる）
+        /// --edit / --pin（画像の右クリックの「Novasnap（編集）」「Novasnap（参考画像）」）。常駐がいればパスを渡して終わり、
+        /// いなければ編集画面・参考表示の窓だけを開く（通知領域・キーの監視なし。窓が全部閉じたら終わる）
         /// </summary>
-        private void Edit(string path)
+        private void OpenFromShell(string path, bool pin)
         {
             try { path = Path.GetFullPath(path); }
             catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException) { }   // 開く時に理由を出す
 
             if (ResidentRunning())
             {
-                AllowSetForegroundWindow(-1);   // 常駐の側が編集画面を手前に出せるように
-                if (EditPipe.Send(EditPipe.Name, path))
+                AllowSetForegroundWindow(-1);   // 常駐の側が窓を手前に出せるように
+                if (EditPipe.Send(pin ? EditPipe.PinName : EditPipe.Name, path))
                 {
                     Shutdown();
                     return;
                 }
             }
-            _editOnly = true;
+            _standalone = true;
             ApplyLanguage();
             SessionEnding += (_, _) => EndSession();
-            if (OpenImage(path) is not { } editor)
+            if (!(pin ? PinImage(path) : OpenImage(path) != null))
             {
                 Shutdown();
                 return;
             }
-            editor.Closed += (_, _) =>
+            // 参考表示の「編集」で窓が増えるので、最後の 1 つが閉じた時に終わる
+            ShutdownMode = ShutdownMode.OnLastWindowClose;
+            Exit += (_, _) =>
             {
                 if (_saveTimer is { IsEnabled: true }) Flush();
-                Shutdown();
             };
         }
 
@@ -125,17 +131,28 @@ namespace Novasnap
         }
 
         /// <summary>画像ファイルを編集画面で開く。開けなければ理由を出して null</summary>
-        private static EditorWindow? OpenImage(string path)
+        private static EditorWindow? OpenImage(string path) => LoadImage(path) is { } image
+            ? EditorWindow.Open(image, path, Path.GetFileNameWithoutExtension(path), Path.GetDirectoryName(path) ?? "")
+            : null;
+
+        /// <summary>画像ファイルを参考表示する。開けなければ理由を出して false</summary>
+        private static bool PinImage(string path)
         {
-            BitmapSource image;
-            try { image = ImageIo.Load(path); }
+            if (LoadImage(path) is not { } image) return false;
+            PinWindow.Open(image);
+            return true;
+        }
+
+        /// <summary>画像ファイルを読む。読めなければ理由を出して null</summary>
+        private static BitmapSource? LoadImage(string path)
+        {
+            try { return ImageIo.Load(path); }
             catch (Exception e)
             {
                 Log(e);
                 MessageBox.Show(Loc.T("editor.openFailed", e.Message), Id, MessageBoxButton.OK, MessageBoxImage.Warning);
                 return null;
             }
-            return EditorWindow.Open(image, path, Path.GetFileNameWithoutExtension(path), Path.GetDirectoryName(path) ?? "");
         }
 
         /// <summary>言語と見た目を当て直す（言語で既定のフォントが変わる）</summary>
@@ -152,8 +169,8 @@ namespace Novasnap
         /// <summary>右クリックメニューの登録を設定に合わせる。できなければ例外</summary>
         public static void SyncImageMenu()
         {
-            if (SnapshotMode || _editOnly) return;
-            ShellMenu.Sync(Settings.ImageMenu, Environment.ProcessPath!, Loc.T("shell.edit"));
+            if (SnapshotMode || _standalone) return;
+            ShellMenu.Sync(Settings.ImageMenu, Environment.ProcessPath!, Loc.T("shell.edit"), Loc.T("shell.pin"));
         }
 
         public static void ShowSettings(string? tab = null)
@@ -178,7 +195,7 @@ namespace Novasnap
         public static void SettingsChanged()
         {
             if (SnapshotMode) return;
-            if (!_editOnly)
+            if (!_standalone)
             {
                 HotkeyHook.Apply(Settings);
                 _ = Sound.Prepare(Settings);
@@ -202,13 +219,13 @@ namespace Novasnap
             if (SnapshotMode) return;
             try
             {
-                if (_editOnly) Storage.SaveEditor(Settings);
+                if (_standalone) Storage.SaveEditor(Settings);
                 else Storage.Save(Settings);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
             {
                 Log(e);
-                if (!_editOnly) Toast.Error(Loc.T("app.saveSettingsFailed", e.Message));
+                if (!_standalone) Toast.Error(Loc.T("app.saveSettingsFailed", e.Message));
             }
         }
 
@@ -216,7 +233,7 @@ namespace Novasnap
         private static void EndSession()
         {
             CaptureFlow.WaitForSaves();
-            if (!_editOnly || _saveTimer is { IsEnabled: true }) Flush();
+            if (!_standalone || _saveTimer is { IsEnabled: true }) Flush();
         }
 
         public static void Quit()
@@ -232,6 +249,7 @@ namespace Novasnap
             Flush();
             HotkeyHook.Stop();
             (Current as App)?._editPipe?.Dispose();
+            (Current as App)?._pinPipe?.Dispose();
             _tray?.Dispose();
             _tray = null;
             Current.Shutdown();
