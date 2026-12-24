@@ -38,6 +38,8 @@
     <Compile Include="$(SdcDir)UI\MonitorWindow.cs" Link="Sdc\UI\MonitorWindow.cs" />
     <Compile Include="$(AtDir)Sys\AutoStart.cs" Link="At\Sys\AutoStart.cs" />
     <Compile Include="$(AtDir)Sys\AppIcon.cs" Link="At\Sys\AppIcon.cs" />
+    <!-- Extra.xaml が使う変換 -->
+    <Compile Include="$(AtDir)UI\HistoryLineMul.cs" Link="At\UI\HistoryLineMul.cs" />
     <Page Include="$(SdcDir)Themes\Theme.xaml" Link="Themes\Theme.xaml" />
     <Page Include="$(AtDir)Themes\Extra.xaml" Link="Themes\Extra.xaml" />
     <Resource Include="Assets\app.ico" />
