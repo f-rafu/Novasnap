@@ -240,8 +240,8 @@ namespace Novasnap.UI
             _syncMenu = () =>
             {
                 int now = (int)Math.Round(Opacity * 100);
-                int nearest = steps.MinBy(s => Math.Abs(s.Percent - now)).Percent;
-                foreach (var (percent, item) in steps) item.IsChecked = percent == nearest;
+                // ホイールで間の値にした時はどれにも付けない（親の項目に今の % が出る）
+                foreach (var (percent, item) in steps) item.IsChecked = percent == now;
                 opacity.InputGestureText = now + "%";
                 top.IsChecked = Topmost;
             };
