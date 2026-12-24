@@ -119,7 +119,7 @@ public sealed class LocTests : IDisposable
     {
         Loc.Load("ja", uiCulture: "ja-JP");
         Assert.Equal("no.such.key", Loc.T("no.such.key"));
-        Assert.Equal("5 秒後", Loc.T("bar.delaySec", 5));
+        Assert.Equal("「撮影」と同じキー", Loc.T("keys.duplicate", "撮影"));
     }
 
     // ---- ソースで使っているキーが ja.json にあるか ----
@@ -150,7 +150,7 @@ public sealed class LocTests : IDisposable
 
     [Theory]
     [InlineData("mode", "rect window full free")]
-    [InlineData("hint", "rect window full free")]
+    [InlineData("guide", "rect window full free")]
     [InlineData("pos", "top bottom left right tl tr bl br")]
     [InlineData("tab", "general keys capture save toast pin look")]
     [InlineData("sound", "default custom none")]

@@ -214,12 +214,31 @@ namespace Novasnap.UI
                 Fld(Loc.T("panel.position"), position),
                 Fld(Loc.T("panel.modes"), ModeList(), top: true),
                 Sw(Loc.T("panel.labels"), S.BarLabels, v => { S.BarLabels = v; Touch(); }),
-                Sw(Loc.T("panel.delay"), S.BarDelay, v => { S.BarDelay = v; Touch(); }),
                 Sw(Loc.T("panel.pin"), S.BarPin, v => { S.BarPin = v; Touch(); }),
                 Sw(Loc.T("panel.guides"), S.ShowGuides, v => { S.ShowGuides = v; Touch(); }),
                 Sw(Loc.T("panel.size"), S.ShowSize, v => { S.ShowSize = v; Touch(); }),
                 Sw(Loc.T("panel.magnifier"), S.ShowMagnifier, v => { S.ShowMagnifier = v; Touch(); }),
                 SliderRow(Loc.T("panel.dim"), 0, 80, S.DimPercent, new AppSettings().DimPercent, v => { S.DimPercent = v; Touch(); }));
+
+            // 撮影画面には説明を出さないので、操作はここで読めるようにする
+            var guide = Modes.All.Select(m => (Key: Loc.T("mode." + m), Text: Loc.T("guide." + m))).Concat(new[]
+            {
+                (Key: Loc.T("guide.numbersKey"), Text: Loc.T("guide.numbers")),
+                (Key: "S", Text: Loc.T("guide.snap")),
+                (Key: "P", Text: Loc.T("guide.pin")),
+                (Key: Loc.T("guide.arrowsKey"), Text: Loc.T("guide.arrows")),
+                (Key: "Enter", Text: Loc.T("guide.enter")),
+                (Key: Loc.T("guide.cancelKey"), Text: Loc.T("guide.cancel")),
+            });
+            Group(Loc.T("guide.group"), guide.Select(g => (UIElement)Fld(g.Key, Wrapped(g.Text))).ToArray());
+        }
+
+        private static TextBlock Wrapped(string text)
+        {
+            var t = Ui.Text(text);
+            t.TextWrapping = TextWrapping.Wrap;
+            t.TextTrimming = TextTrimming.None;
+            return t;
         }
 
         /// <summary>パネルに出す撮り方の一覧。出すものが BarModes の順で先に、出さないものは下に並ぶ</summary>

@@ -26,8 +26,10 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 キーは設定の「ショートカット」で変えられる（使っている窓をすぐ撮るキーも割り当てられる）。
 
 ### 簡易パネル
-四角形 / ウィンドウ / 全画面 / フリーフォーム、3・5・10 秒の遅延、スナップと参考表示の切り替え。
+四角形 / ウィンドウ / 全画面 / フリーフォーム、スナップと参考表示の切り替え。
+「全画面」は、撮りたい画面（モニター）をクリックするとその画面を撮る。すべての画面をまとめて撮るのは `Shift+PrtSc`（設定の「撮影」の範囲が「すべての画面」の時）。
 `1`〜`4` 撮り方、`S` スナップ、`P` 参考表示、矢印で 1px、`Enter` で決定、`Esc` / 右クリックで中止。
+撮影画面には説明を出さない。操作の一覧は設定の「撮影」の「撮影中の操作」にある。
 
 ### スナップ（画面の中の四角に吸い付く）
 四角形の撮り方だけで効く。既定はオン。パネルの「スナップ」か `S`、設定の「撮影」で切り替え、次回も同じ。
@@ -63,7 +65,8 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 メニューへの登録は設定の「一般」で切り替える（今のユーザーだけ。既定はオンで、起動時に登録する）。`Novasnap.exe --edit <画像>` でも開ける。
 
 ### 参考表示の窓
-ドラッグで移動、ホイールで拡大縮小、`Ctrl`+ホイールで透け具合、`Esc` で閉じる、右クリックでメニュー（不透明度・常に手前に出す など）。
+タスクバーと Alt+Tab に出る普通の窓だが、タイトルの帯は無く全面が画像。最小化と閉じるのボタンは、マウスを乗せた時だけ右上に出る。
+ドラッグで移動、ホイールで拡大縮小、`Ctrl`+ホイールで透け具合、`Ctrl`+`M` で最小化、`Esc` で閉じる、右クリックでメニュー（不透明度・常に手前に出す など）。
 
 ## 保存先
 既定は `C:\Users\<ユーザー名>\Pictures\Novasnap`。
@@ -107,5 +110,5 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 ```powershell
 $env:NOVASNAP_ROOT="$env:TEMP\ns_snap"; Novasnap.exe --snapshot out.png --view settings-general
 ```
-`--view` は `settings-<general|keys|capture|save|toast|pin|look>` / `overlay-<rect|window|full|free|snap>` / `toast` / `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `pin` / `pin-menu`（参考表示の右クリックメニュー）。
+`--view` は `settings-<general|keys|capture|save|toast|pin|look>` / `overlay-<rect|window|full|free|snap>` / `toast` / `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `pin` / `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）。
 ほかに `--lang en` `--light` `--nav top` `--bar bottom` `--end`（設定画面を一番下まで送る） `--width 600`（窓の幅）。

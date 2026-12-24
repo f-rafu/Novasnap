@@ -72,7 +72,7 @@ namespace Novasnap.Model
         public bool RememberMode { get; set; }
         public string LastMode { get; set; } = Modes.Rect;
         public bool CopyToClipboard { get; set; } = true;
-        /// <summary>全画面の範囲: all = すべての画面 / cursor = カーソルのある画面</summary>
+        /// <summary>全画面をすぐ撮る時の範囲: all = すべての画面 / cursor = カーソルのある画面（撮影中の「全画面」はクリックした画面）</summary>
         public string FullScope { get; set; } = "all";
         /// <summary>四角形の撮り方で、画面の中の四角に吸い付く（撮影中のパネルの「スナップ」）</summary>
         public bool SnapRect { get; set; } = true;
@@ -83,7 +83,6 @@ namespace Novasnap.Model
         /// <summary>パネルに出す撮り方（並び順）</summary>
         public List<string> BarModes { get; set; } = Modes.All.ToList();
         public bool BarLabels { get; set; } = true;
-        public bool BarDelay { get; set; } = true;
         public bool BarPin { get; set; } = true;
         public bool ShowGuides { get; set; } = true;
         public bool ShowSize { get; set; } = true;

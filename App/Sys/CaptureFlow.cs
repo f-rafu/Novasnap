@@ -71,40 +71,29 @@ namespace Novasnap.Sys
         {
             var mode = S.RememberMode ? S.LastMode : S.DefaultMode;
             if (!S.BarModes.Contains(mode)) mode = S.BarModes[0];
-            while (true)
+            var pick = await CaptureOverlay.Pick(shot, mode, pin);
+            if (pick == null) return;
+            mode = pick.Mode;
+            if (S.LastMode != mode)
             {
-                var pick = await CaptureOverlay.Pick(shot, mode, pin);
-                if (pick == null) return;
-                mode = pick.Mode;
-                pin = pick.Pin;
-                if (pick.DelaySeconds > 0)
+                S.LastMode = mode;
+                App.SettingsChanged();
+            }
+            var r = pick.Rect;
+            r.Intersect(shot.Area);
+            if (shot.Crop(r) is not { } image) return;
+            if (pick.Path is { Length: > 2 } path)
+                image = ImageIo.Mask(image, path.Select(p => new Point(p.X - r.X, p.Y - r.Y)).ToArray());
+            if (pick.Pin) PinWindow.Open(image, r.Location);
+            else
+            {
+                var app = mode switch
                 {
-                    await Countdown.Run(pick.DelaySeconds);
-                    shot = ScreenGrab.Take(S.AppNameFrom);
-                    continue;
-                }
-                if (S.LastMode != mode)
-                {
-                    S.LastMode = mode;
-                    App.SettingsChanged();
-                }
-                var r = mode == Modes.Full ? FullRect(shot) : pick.Rect;
-                r.Intersect(shot.Area);
-                if (shot.Crop(r) is not { } image) return;
-                if (pick.Path is { Length: > 2 } path)
-                    image = ImageIo.Mask(image, path.Select(p => new Point(p.X - r.X, p.Y - r.Y)).ToArray());
-                if (pin) PinWindow.Open(image, r.Location);
-                else
-                {
-                    var app = mode switch
-                    {
-                        Modes.Full => null,
-                        Modes.Window => pick.App,
-                        _ => shot.AppOf(r),
-                    };
-                    Output(shot, image, app, r);
-                }
-                return;
+                    Modes.Full => null,
+                    Modes.Window => pick.App,
+                    _ => shot.AppOf(r),
+                };
+                Output(shot, image, app, r);
             }
         }
 

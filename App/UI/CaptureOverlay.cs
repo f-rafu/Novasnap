@@ -18,8 +18,8 @@ using D = System.Drawing;
 
 namespace Novasnap.UI
 {
-    /// <summary>囲んだ結果。DelaySeconds &gt; 0 なら、その秒数の後に撮り直す</summary>
-    public sealed record PickInfo(string Mode, D.Rectangle Rect, D.Point[]? Path, string? App, bool Pin, int DelaySeconds);
+    /// <summary>囲んだ結果</summary>
+    public sealed record PickInfo(string Mode, D.Rectangle Rect, D.Point[]? Path, string? App, bool Pin);
 
     /// <summary>
     /// 止めた画面の上で範囲を選ぶ。モニターごとに 1 枚ずつ出し、位置は画面の物理ピクセルで扱う。
@@ -140,8 +140,6 @@ namespace Novasnap.UI
             _mode = mode;
             _start = null;
             _path = null;
-            // 全画面は、パネルで選んだ時点で撮る
-            if (mode == Modes.Full) { Finish(_shot.Area); return; }
             foreach (var p in _panes) p.SyncBar(_mode, _pin);
             Update();
         }
@@ -164,8 +162,6 @@ namespace Novasnap.UI
             Update();
         }
 
-        private void Delay(int seconds) => End(new PickInfo(_mode, D.Rectangle.Empty, null, null, _pin, seconds));
-
         private void Down()
         {
             if (_closed) return;
@@ -173,7 +169,7 @@ namespace Novasnap.UI
             switch (_mode)
             {
                 case Modes.Full:
-                    Finish(_shot.Area);
+                    Finish(ScreenAt(c));
                     break;
                 case Modes.Window:
                     FinishWindow(c);
@@ -361,14 +357,22 @@ namespace Novasnap.UI
                 Update();
                 return;
             }
-            End(new PickInfo(_mode, r, path.ToArray(), null, _pin, 0));
+            End(new PickInfo(_mode, r, path.ToArray(), null, _pin));
+        }
+
+        /// <summary>点がある画面の範囲（画面の座標）</summary>
+        private D.Rectangle ScreenAt(D.Point c)
+        {
+            foreach (var s in _screens)
+                if (s.Contains(c)) return s;
+            return Monitors.FromPoint(c.X, c.Y).Bounds;
         }
 
         private (D.Rectangle Rect, string? App) WindowUnder(D.Point c)
         {
             var w = _shot.WindowAt(c.X, c.Y);
             // 何も無い所は、その画面全体
-            if (w == null) return (Monitors.FromPoint(c.X, c.Y).Bounds, null);
+            if (w == null) return (ScreenAt(c), null);
             var r = w.Bounds;
             r.Intersect(_shot.Area);
             return (r, w.Shell || w.Own ? null : w.Name);
@@ -377,10 +381,10 @@ namespace Novasnap.UI
         private void FinishWindow(D.Point c)
         {
             var (r, app) = WindowUnder(c);
-            End(new PickInfo(_mode, r, null, app, _pin, 0));
+            End(new PickInfo(_mode, r, null, app, _pin));
         }
 
-        private void Finish(D.Rectangle r) => End(new PickInfo(_mode, r, null, null, _pin, 0));
+        private void Finish(D.Rectangle r) => End(new PickInfo(_mode, r, null, null, _pin));
 
         private void End(PickInfo? result)
         {
@@ -419,7 +423,7 @@ namespace Novasnap.UI
             }
             else if (_mode == Modes.Full && !overBar)
             {
-                focus = S.FullScope == "cursor" ? Monitors.FromPoint(c.X, c.Y).Bounds : _shot.Area;
+                focus = ScreenAt(c);
                 info = $"{focus.Value.Width} × {focus.Value.Height}";
             }
             foreach (var p in _panes) p.Draw(c, focus, _mode == Modes.Free ? _path : null, tag, info, _mode, !overBar);
@@ -449,7 +453,6 @@ namespace Novasnap.UI
             private readonly Canvas _canvas = new();
 
             private Border? _bar;
-            private TextBlock? _hint;
             private readonly Dictionary<string, ToggleButton> _modeButtons = new();
             private ToggleButton? _pinButton, _snapButton;
             private readonly System.Windows.Media.Imaging.BitmapSource? _image;
@@ -578,27 +581,6 @@ namespace Novasnap.UI
                     _modeButtons[key] = b;
                     Add(b);
                 }
-                if (S.BarDelay)
-                {
-                    Gap();
-                    var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-                    var clock = Glyphs.Make(Glyphs.Clock, stroke: IconStroke);
-                    clock.ToolTip = Loc.T("bar.delay");
-                    clock.Margin = new Thickness(2, 0, 2, 0);
-                    row.Children.Add(clock);
-                    foreach (var sec in new[] { 3, 5, 10 })
-                    {
-                        var s = sec;
-                        var b = Ui.Btn(s.ToString(), tip: Loc.T("bar.delaySec", s), click: () => _o.Delay(s));
-                        b.Style = ghost;
-                        b.MinHeight = 32;
-                        b.Padding = new Thickness(6, 3, 6, 3);
-                        b.MinWidth = 28;
-                        Ui.AutomationName(b, Loc.T("bar.delaySec", s));
-                        row.Children.Add(b);
-                    }
-                    Add(row);
-                }
                 Gap();
                 _snapButton = new ToggleButton { MinHeight = 32, MinWidth = 36, ToolTip = Loc.T("bar.snapTip"), Style = chip };
                 Glyphs.Put(_snapButton, Glyphs.Snap, S.BarLabels ? Loc.T("bar.snap") : null, stroke: IconStroke);
@@ -637,39 +619,21 @@ namespace Novasnap.UI
                 _bar.MouseEnter += (_, _) => _o.Update();
                 _bar.MouseLeave += (_, _) => _o.Update();
 
-                _hint = Ui.Text("", "Text", 12);
-                _hint.TextAlignment = TextAlignment.Center;
-                _hint.TextWrapping = TextWrapping.Wrap;
-                _hint.TextTrimming = TextTrimming.None;
-                var hintBox = new Border { Child = _hint, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 8, 0, 8), IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 760 };
-                hintBox.SetResourceReference(Border.BackgroundProperty, "Bg0");
-                hintBox.Opacity = 0.92;
-                hintBox.CornerRadius = Ui.Radius("RadiusL");
-
-                var host = new StackPanel { Margin = new Thickness(16) };
-                bool bottom = S.BarPosition == "bottom";
+                _bar.Margin = new Thickness(16);
                 if (side)
                 {
-                    // 左右に置く時は、説明は上の中央に分ける
-                    host.Children.Add(_bar);
-                    host.HorizontalAlignment = S.BarPosition == "left" ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-                    host.VerticalAlignment = VerticalAlignment.Center;
-                    hintBox.VerticalAlignment = VerticalAlignment.Top;
-                    hintBox.Margin = new Thickness(0, 16, 0, 0);
-                    var both = new Grid();
-                    both.Children.Add(hintBox);
-                    both.Children.Add(host);
-                    Ui.FadeIn(host);
-                    SyncBar(_o._mode, _o._pin);
-                    return both;
+                    _bar.HorizontalAlignment = S.BarPosition == "left" ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                    _bar.VerticalAlignment = VerticalAlignment.Center;
+                    Ui.FadeIn(_bar);
                 }
-                host.HorizontalAlignment = HorizontalAlignment.Center;
-                host.VerticalAlignment = bottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
-                if (bottom) { host.Children.Add(hintBox); host.Children.Add(_bar); }
-                else { host.Children.Add(_bar); host.Children.Add(hintBox); }
-                Ui.FadeIn(host, bottom ? 10 : -10);
+                else
+                {
+                    bool bottom = S.BarPosition == "bottom";
+                    _bar.VerticalAlignment = bottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+                    Ui.FadeIn(_bar, bottom ? 10 : -10);
+                }
                 SyncBar(_o._mode, _o._pin);
-                return host;
+                return _bar;
             }
 
             private static string GlyphOf(string mode) => mode switch
@@ -690,10 +654,7 @@ namespace Novasnap.UI
                     _snapButton.IsChecked = S.SnapRect;
                     _snapButton.IsEnabled = mode == Modes.Rect;
                     _snapButton.Opacity = _snapButton.IsEnabled ? 1 : 0.4;
-                }
-                var how = mode == Modes.Rect && S.SnapRect ? Loc.T("hint.rectSnap") : Loc.T("hint." + mode);
-                if (_hint != null) _hint.Text = how + "\n" + Loc.T("hint.keys");
-            }
+                }            }
 
             private void OnKey(object sender, KeyEventArgs e)
             {
