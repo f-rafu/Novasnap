@@ -40,6 +40,7 @@ namespace Novasnap.UI
         private D.Point? _start;
         private List<D.Point>? _path;
         private bool _closed;
+        private NotificationGuard? _guard;
 
         /// <summary>モニターごとの範囲（画面の座標）</summary>
         private List<D.Rectangle> _screens = new();
@@ -72,6 +73,9 @@ namespace Novasnap.UI
             }
         }
 
+        /// <summary>参考表示にするか。Shift を押している間は、切り替えに関係なく参考表示</summary>
+        private bool Pinned => _pin || _fakeCursor == null && (Native.GetAsyncKeyState(0x10 /* VK_SHIFT */) & 0x8000) != 0;
+
         public static Task<PickInfo?> Pick(Shot shot, string mode, bool pin)
         {
             var o = new CaptureOverlay(shot, mode, pin);
@@ -89,13 +93,14 @@ namespace Novasnap.UI
             ForceForeground(first);
             o.Update();
             o.Prepare();
+            o._guard = new NotificationGuard();
             return o._done.Task;
         }
 
         /// <summary>見た目の確認用。指定の位置に 1 枚だけ出し、選んでいる途中の形にする</summary>
-        public static Window ForSnapshot(Shot shot, MonitorInfo monitor, string mode, D.Point start, D.Point cursor, bool snap = false)
+        public static Window ForSnapshot(Shot shot, MonitorInfo monitor, string mode, D.Point start, D.Point cursor, bool snap = false, bool pin = false)
         {
-            var o = new CaptureOverlay(shot, mode, false) { _fakeCursor = cursor, _screens = new List<D.Rectangle> { monitor.Bounds } };
+            var o = new CaptureOverlay(shot, mode, pin) { _fakeCursor = cursor, _screens = new List<D.Rectangle> { monitor.Bounds } };
             var pane = new Pane(o, monitor, true) { ShowActivated = false };
             o._panes.Add(pane);
             // snap: 選び始める前の、四角に吸い付いた所
@@ -140,14 +145,13 @@ namespace Novasnap.UI
             _mode = mode;
             _start = null;
             _path = null;
-            foreach (var p in _panes) p.SyncBar(_mode, _pin);
             Update();
         }
 
         private void SetPin(bool pin)
         {
             _pin = pin;
-            foreach (var p in _panes) p.SyncBar(_mode, _pin);
+            Update();
         }
 
         private void SetSnap(bool on)
@@ -158,7 +162,6 @@ namespace Novasnap.UI
             App.ReloadCaptureSettings();
             _level = 0;
             Prepare();
-            foreach (var p in _panes) p.SyncBar(_mode, _pin);
             Update();
         }
 
@@ -357,7 +360,7 @@ namespace Novasnap.UI
                 Update();
                 return;
             }
-            End(new PickInfo(_mode, r, path.ToArray(), null, _pin));
+            End(new PickInfo(_mode, r, path.ToArray(), null, Pinned));
         }
 
         /// <summary>点がある画面の範囲（画面の座標）</summary>
@@ -381,15 +384,16 @@ namespace Novasnap.UI
         private void FinishWindow(D.Point c)
         {
             var (r, app) = WindowUnder(c);
-            End(new PickInfo(_mode, r, null, app, _pin));
+            End(new PickInfo(_mode, r, null, app, Pinned));
         }
 
-        private void Finish(D.Rectangle r) => End(new PickInfo(_mode, r, null, null, _pin));
+        private void Finish(D.Rectangle r) => End(new PickInfo(_mode, r, null, null, Pinned));
 
         private void End(PickInfo? result)
         {
             if (_closed) return;
             _closed = true;
+            _guard?.Dispose();
             foreach (var p in _panes) p.Close();
             _panes.Clear();
             _done.TrySetResult(result);
@@ -426,7 +430,12 @@ namespace Novasnap.UI
                 focus = ScreenAt(c);
                 info = $"{focus.Value.Width} × {focus.Value.Height}";
             }
-            foreach (var p in _panes) p.Draw(c, focus, _mode == Modes.Free ? _path : null, tag, info, _mode, !overBar);
+            bool pinned = Pinned;
+            foreach (var p in _panes)
+            {
+                p.SyncBar(_mode, pinned);
+                p.Draw(c, focus, _mode == Modes.Free ? _path : null, tag, info, _mode, !overBar, pinned);
+            }
         }
 
         // =====================================================================
@@ -445,7 +454,7 @@ namespace Novasnap.UI
             private readonly Polyline _free = new() { IsHitTestVisible = false, StrokeThickness = 2, Visibility = Visibility.Collapsed };
             private readonly Line _h = new() { IsHitTestVisible = false }, _v = new() { IsHitTestVisible = false };
             private readonly Border _tag, _tip;
-            private readonly TextBlock _tagText, _tipText;
+            private readonly TextBlock _tagText, _tipText, _pinText;
             private readonly Rectangle _zoom = new() { Width = ZoomPx * Zoom, Height = ZoomPx * Zoom };
             /// <summary>拡大鏡に映す場所。動くたびに画像を作り直さず、見る範囲だけ変える</summary>
             private readonly ImageBrush _zoomBrush = new() { ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill };
@@ -493,6 +502,9 @@ namespace Novasnap.UI
                 // 座標・大きさと拡大鏡
                 _tipText = Ui.Text("", "Text", 12, num: true);
                 _tipText.HorizontalAlignment = HorizontalAlignment.Center;
+                _pinText = Ui.Text(Loc.T("bar.pin"), "Accent", 12, bold: true);
+                _pinText.HorizontalAlignment = HorizontalAlignment.Center;
+                _pinText.Visibility = Visibility.Collapsed;
                 RenderOptions.SetBitmapScalingMode(_zoom, BitmapScalingMode.NearestNeighbor);
                 _zoomBrush.ImageSource = _image;
                 _zoom.Fill = _zoomBrush;
@@ -509,6 +521,7 @@ namespace Novasnap.UI
                 var tipStack = new StackPanel();
                 tipStack.Children.Add(_zoomBox);
                 tipStack.Children.Add(_tipText);
+                tipStack.Children.Add(_pinText);
                 _tip = new Border { Child = tipStack, Padding = new Thickness(5), BorderThickness = new Thickness(1), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
                 _tip.SetResourceReference(Border.BackgroundProperty, "Bg1");
                 _tip.SetResourceReference(Border.BorderBrushProperty, "Line2");
@@ -527,8 +540,8 @@ namespace Novasnap.UI
                 MouseRightButtonDown += (_, e) => { _o.Back(); e.Handled = true; };
                 MouseWheel += (_, e) => { _o.Wheel(e.Delta); e.Handled = true; };
                 PreviewKeyDown += OnKey;
-                // Ctrl を離した時も、すぐ吸い付いた表示に戻す
-                PreviewKeyUp += (_, e) => { if (e.Key is Key.LeftCtrl or Key.RightCtrl) _o.Update(); };
+                // Ctrl（吸い付き）・Shift（参考表示）は、離した時もすぐ表示を戻す
+                PreviewKeyUp += (_, e) => { if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift) _o.Update(); };
                 SizeChanged += (_, _) => _o.Update();
                 // 窓を閉じる操作（Alt+F4）でも、撮影をやめた扱いにする
                 Closed += (_, _) => _o.End(null);
@@ -654,13 +667,14 @@ namespace Novasnap.UI
                     _snapButton.IsChecked = S.SnapRect;
                     _snapButton.IsEnabled = mode == Modes.Rect;
                     _snapButton.Opacity = _snapButton.IsEnabled ? 1 : 0.4;
-                }            }
+                }
+            }
 
             private void OnKey(object sender, KeyEventArgs e)
             {
                 bool onButton = Keyboard.FocusedElement is ButtonBase;
                 var key = e.Key == Key.System ? e.SystemKey : e.Key;
-                if (key is Key.LeftCtrl or Key.RightCtrl) { _o.Update(); return; }
+                if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift) { _o.Update(); return; }
                 if (key == Key.Escape) { _o.Back(); e.Handled = true; return; }
                 int n = key is >= Key.D1 and <= Key.D9 ? key - Key.D1 : key is >= Key.NumPad1 and <= Key.NumPad9 ? key - Key.NumPad1 : -1;
                 if (n >= 0 && n < S.BarModes.Count) { _o.SetMode(S.BarModes[n]); e.Handled = true; return; }
@@ -682,7 +696,7 @@ namespace Novasnap.UI
                 e.Handled = true;
             }
 
-            public void Draw(D.Point c, D.Rectangle? focus, List<D.Point>? path, string? tag, string info, string mode, bool pointer)
+            public void Draw(D.Point c, D.Rectangle? focus, List<D.Point>? path, string? tag, string info, string mode, bool pointer, bool pinned)
             {
                 double w = ActualWidth, h = ActualHeight;
                 if (w <= 0 || h <= 0) return;
@@ -727,8 +741,13 @@ namespace Novasnap.UI
                 bool aim = mode is Modes.Rect or Modes.Free;
                 _h.Visibility = _v.Visibility = here && aim && S.ShowGuides ? Visibility.Visible : Visibility.Collapsed;
                 bool zoom = aim && S.ShowMagnifier && _image != null;
-                _tip.Visibility = here && (zoom || S.ShowSize) ? Visibility.Visible : Visibility.Collapsed;
+                _tip.Visibility = here && (zoom || S.ShowSize || pinned) ? Visibility.Visible : Visibility.Collapsed;
                 if (!here) return;
+                if (pinned != (_pinText.Visibility == Visibility.Visible))
+                {
+                    _pinText.Visibility = pinned ? Visibility.Visible : Visibility.Collapsed;
+                    if (pinned) Ui.FadeIn(_pinText);
+                }
 
                 var lp = ToLocal(c.X + 0.5, c.Y + 0.5);
                 _h.X1 = 0; _h.X2 = w; _h.Y1 = _h.Y2 = lp.Y;

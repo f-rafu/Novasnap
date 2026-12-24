@@ -254,6 +254,7 @@ namespace Novasnap.UI
                 Fld(Loc.T("notify.position"), CornerPicker(), top: true),
                 SliderRow(Loc.T("notify.seconds"), 1, 30, S.ToastSeconds, new AppSettings().ToastSeconds, v => { S.ToastSeconds = v; Touch(); }),
                 Sw(Loc.T("notify.thumbnail"), S.ToastThumbnail, v => { S.ToastThumbnail = v; Touch(); }),
+                Sw(Loc.T("notify.capture"), S.ToastCapture, v => { S.ToastCapture = v; Touch(); }),
                 Fld(Loc.T("notify.monitor"), monitor),
                 Ui.Note(Loc.T("notify.note")),
                 Buttons(test));

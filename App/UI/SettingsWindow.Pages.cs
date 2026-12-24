@@ -226,6 +226,7 @@ namespace Novasnap.UI
                 (Key: Loc.T("guide.numbersKey"), Text: Loc.T("guide.numbers")),
                 (Key: "S", Text: Loc.T("guide.snap")),
                 (Key: "P", Text: Loc.T("guide.pin")),
+                (Key: "Shift", Text: Loc.T("guide.shift")),
                 (Key: Loc.T("guide.arrowsKey"), Text: Loc.T("guide.arrows")),
                 (Key: "Enter", Text: Loc.T("guide.enter")),
                 (Key: Loc.T("guide.cancelKey"), Text: Loc.T("guide.cancel")),

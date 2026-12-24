@@ -29,7 +29,7 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 ### 簡易パネル
 四角形 / ウィンドウ / 全画面 / フリーフォーム、スナップと参考表示の切り替え。
 「全画面」は、撮りたい画面（モニター）をクリックするとその画面を撮る。すべての画面をまとめて撮るのは `Shift+PrtSc`（設定の「撮影」の範囲が「すべての画面」の時）。
-`1`〜`4` 撮り方、`S` スナップ、`P` 参考表示、矢印で 1px、`Enter` で決定、`Esc` / 右クリックで中止。
+`1`〜`4` 撮り方、`S` スナップ、`P` 参考表示（`Shift` を押している間だけでも参考表示）、矢印で 1px、`Enter` で決定、`Esc` / 右クリックで中止。
 撮影画面には説明を出さない。操作の一覧は設定の「撮影」の「撮影中の操作」にある。
 
 ### スナップ（画面の中の四角に吸い付く）
@@ -42,7 +42,9 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 - 四角は撮った画像の色の境目（まっすぐな線）と、手前の窓の外形から探す。写真・グラデーション・色の差がごく小さい境目・丸ボタンのように直線の辺が短い形は見つからないことがある
 
 ### 通知
-撮れるとすぐ自前の通知を出し、数秒で下がる。ボタンは「閉じる」「フォルダを開く」「編集」。
+撮れるとすぐ自前の通知を出し、数秒で下がる。ボタンは「閉じる」「フォルダを開く」「編集」。ボタン以外をクリックしてもフォルダを開く。
+録画・画面共有には映らない。映したい時は設定の「通知」の「録画・画面共有に通知を映す」をオンにする。
+撮影画面を出している間は、重なってくる Windows の通知を画面の外へ逃がし、終わると戻す（通知は通知センターに残る）。
 保存とコピーは通知の後ろで行い、失敗したら失敗の通知に差し替える。
 
 ### 通知の音
@@ -112,5 +114,5 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 ```powershell
 $env:NOVASNAP_ROOT="$env:TEMP\ns_snap"; Novasnap.exe --snapshot out.png --view settings-general
 ```
-`--view` は `settings-<general|keys|capture|save|toast|pin|look>` / `overlay-<rect|window|full|free|snap>` / `toast` / `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `pin` / `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）。
+`--view` は `settings-<general|keys|capture|save|toast|pin|look>` / `overlay-<rect|window|full|free|snap|pin>` / `toast` / `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `pin` / `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）。
 ほかに `--lang en` `--light` `--nav top` `--bar bottom` `--end`（設定画面を一番下まで送る） `--width 600`（窓の幅）。

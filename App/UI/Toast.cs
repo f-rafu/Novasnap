@@ -4,6 +4,8 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Runtime.InteropServices;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -30,7 +32,8 @@ namespace Novasnap.UI
 
     /// <summary>
     /// 撮った後の通知（Windows の通知とは別の自前の窓）。数秒で下がる。
-    /// 操作中のアプリからキーを奪わず、画面の撮影にも写らない
+    /// 操作中のアプリからキーを奪わない。録画・画面共有には、設定でオンにした時だけ写る。
+    /// ボタン以外をクリックすると、保存先のフォルダを開く
     /// </summary>
     public sealed class Toast : Window
     {
@@ -45,6 +48,10 @@ namespace Novasnap.UI
         private readonly TimeSpan _life;
         private bool _leaving;
         private bool _offscreen;
+        /// <summary>録画に映る設定で出した（撮影にも写る）</summary>
+        private bool _captured;
+
+        [DllImport("dwmapi.dll")] private static extern int DwmFlush();
 
         public static void Show(ToastInfo info)
         {
@@ -65,8 +72,12 @@ namespace Novasnap.UI
 
         public static void CloseAll()
         {
-            _current?.Close();
+            var shown = _current;
             _current = null;
+            if (shown == null) return;
+            shown.Close();
+            // 撮影に写る通知は、画面から消え切るのを待つ（次の撮影に写り込ませない）
+            if (shown._captured) { DwmFlush(); DwmFlush(); }
         }
 
         /// <summary>見た目の確認用</summary>
@@ -101,7 +112,8 @@ namespace Novasnap.UI
                 var h = new WindowInteropHelper(this).Handle;
                 long ex = Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE).ToInt64();
                 Native.SetWindowLongPtr(h, Native.GWL_EXSTYLE, new IntPtr(ex | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW));
-                Native.SetWindowDisplayAffinity(h, Native.WDA_EXCLUDEFROMCAPTURE);
+                _captured = App.Settings.ToastCapture;
+                if (!_captured) Native.SetWindowDisplayAffinity(h, Native.WDA_EXCLUDEFROMCAPTURE);
                 // 先に出す画面へ移して、その画面の拡大率で大きさを決める
                 var a = Area();
                 Native.SetWindowPos(h, Native.HWND_TOPMOST, a.X + a.Width / 2, a.Y + a.Height / 2, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
@@ -247,16 +259,7 @@ namespace Novasnap.UI
             Add(Ui.Btn(Loc.T("toast.close"), click: Leave));
             if (i != null)
             {
-                var folder = Ui.Btn(Loc.T("toast.folder"), click: async () =>
-                {
-                    Leave();
-                    if (i.Sample) return;
-                    // 書き終わる前に開くと、ファイルを選べない
-                    try { await i.Saved; }
-                    catch (Exception) { }   // 失敗は通知を差し替えて知らせる
-                    Shell.Reveal(i.Path, i.Path != null ? i.Folder : SavePaths.Root(App.Settings));
-                });
-                Add(folder);
+                Add(Ui.Btn(Loc.T("toast.folder"), click: () => OpenFolder(i)));
                 var edit = Ui.Btn(Loc.T("toast.edit"), style: "AccentButton", click: () =>
                 {
                     Close();
@@ -280,7 +283,31 @@ namespace Novasnap.UI
             card.SetResourceReference(Border.BorderBrushProperty, "Line2");
             card.CornerRadius = Ui.Radius("RadiusXL");
             card.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.45 };
+            if (i != null)
+            {
+                // ボタンは自分でクリックを受け取るので、ここへ来るのはボタン以外
+                card.Cursor = Cursors.Hand;
+                bool pressed = false;
+                card.MouseLeftButtonDown += (_, e) => { pressed = true; e.Handled = true; };
+                card.MouseLeftButtonUp += (_, e) =>
+                {
+                    if (!pressed) return;
+                    pressed = false;
+                    e.Handled = true;
+                    OpenFolder(i);
+                };
+            }
             return card;
+        }
+
+        private async void OpenFolder(ToastInfo i)
+        {
+            Leave();
+            if (i.Sample) return;
+            // 書き終わる前に開くと、ファイルを選べない
+            try { await i.Saved; }
+            catch (Exception) { }   // 失敗は通知を差し替えて知らせる
+            Shell.Reveal(i.Path, i.Path != null ? i.Folder : SavePaths.Root(App.Settings));
         }
     }
 }

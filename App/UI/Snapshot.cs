@@ -43,6 +43,9 @@ namespace Novasnap.UI
                 var mode = view.Split('-') is { Length: > 1 } parts ? parts[1] : Modes.Rect;
                 // overlay-snap: 欄の中のボタンに吸い付いた所
                 bool snap = mode == "snap";
+                // overlay-pin: Shift・切り替えで参考表示にした所
+                bool pin = mode == "pin";
+                if (pin) mode = Modes.Rect;
                 var cursor = new D.Point(-19380, 470);
                 if (snap)
                 {
@@ -52,7 +55,7 @@ namespace Novasnap.UI
                 }
                 var monitor = new MonitorInfo { Number = 1, Bounds = new D.Rectangle(-20000, 0, 1280, 720), Primary = true };
                 var shot = Sample(monitor.Bounds, snap);
-                w = CaptureOverlay.ForSnapshot(shot, monitor, mode, new D.Point(-19880, 200), cursor, snap);
+                w = CaptureOverlay.ForSnapshot(shot, monitor, mode, new D.Point(-19880, 200), cursor, snap, pin);
             }
             else if (view == "toast")
                 w = Toast.ForSnapshot(new ToastInfo(SampleImage(1280, 720), Path.Combine(SavePaths.Root(s), "2026-12", "Notepad", "Novasnap_20261224_101500.png"),

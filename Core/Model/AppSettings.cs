@@ -115,6 +115,8 @@ namespace Novasnap.Model
         public string ToastPosition { get; set; } = "br";
         public int ToastSeconds { get; set; } = 5;
         public bool ToastThumbnail { get; set; } = true;
+        /// <summary>録画・画面共有に通知を映す</summary>
+        public bool ToastCapture { get; set; }
         /// <summary>capture = 撮った画面 / primary = メインの画面</summary>
         public string ToastMonitor { get; set; } = "capture";
         /// <summary>通知と一緒に鳴らす音（<see cref="Sounds"/>）</summary>
