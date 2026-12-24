@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Novasnap</RootNamespace>
+    <AssemblyName>Novasnap</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Product>Novasnap</Product>
+    <Version>1.0.0</Version>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+    <SdcDir>..\..\ScreenDataCalc\</SdcDir>
+    <AtDir>..\..\AnyTranslate\App\</AtDir>
+  </PropertyGroup>
+
+  <!-- テーマ・画面の部品・文字認識・自動起動は SDC / AnyTranslate の部品をそのまま使う（写しを作らない） -->
+  <ItemGroup>
+    <Compile Include="$(SdcDir)Core\Native.cs" Link="Sdc\Core\Native.cs" />
+    <Compile Include="$(SdcDir)Core\Monitors.cs" Link="Sdc\Core\Monitors.cs" />
+    <Compile Include="$(SdcDir)Core\KeySpec.cs" Link="Sdc\Core\KeySpec.cs" />
+    <Compile Include="$(SdcDir)Core\ScreenReader.cs" Link="Sdc\Core\ScreenReader.cs" />
+    <Compile Include="$(SdcDir)Core\ImageFilters.cs" Link="Sdc\Core\ImageFilters.cs" />
+    <Compile Include="$(SdcDir)Core\OcrReader.cs" Link="Sdc\Core\OcrReader.cs" />
+    <Compile Include="$(SdcDir)Core\ClipboardIo.cs" Link="Sdc\Core\ClipboardIo.cs" />
+    <Compile Include="$(SdcDir)Model\AppSettings.cs" Link="Sdc\Model\AppSettings.cs" />
+    <Compile Include="$(SdcDir)UI\Ui.cs" Link="Sdc\UI\Ui.cs" />
+    <Compile Include="$(SdcDir)UI\ThemeManager.cs" Link="Sdc\UI\ThemeManager.cs" />
+    <Compile Include="$(SdcDir)UI\CopyHook.cs" Link="Sdc\UI\CopyHook.cs" />
+    <Compile Include="$(SdcDir)UI\MonitorWindow.cs" Link="Sdc\UI\MonitorWindow.cs" />
+    <Compile Include="$(AtDir)Sys\AutoStart.cs" Link="At\Sys\AutoStart.cs" />
+    <Compile Include="$(AtDir)Sys\AppIcon.cs" Link="At\Sys\AppIcon.cs" />
+    <Page Include="$(SdcDir)Themes\Theme.xaml" Link="Themes\Theme.xaml" />
+    <Page Include="$(AtDir)Themes\Extra.xaml" Link="Themes\Extra.xaml" />
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Novasnap.Core.csproj" />
+  </ItemGroup>
+
+</Project>

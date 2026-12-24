@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Novasnap</RootNamespace>
+  </PropertyGroup>
+
+  <!-- 画面の無い部品（テストはここだけを参照する） -->
+  <ItemGroup>
+    <EmbeddedResource Include="lang\*.json" LogicalName="lang.%(Filename).json" WithCulture="false" />
+  </ItemGroup>
+
+</Project>

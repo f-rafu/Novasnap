@@ -1,0 +1,262 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Media.Animation;
+using Microsoft.Win32;
+using Novasnap.Sys;
+using ScreenDataCalc.Core;
+using ScreenDataCalc.UI;
+using D = System.Drawing;
+
+namespace Novasnap.UI
+{
+    /// <summary>
+    /// 参考表示: 撮った画像を画面に貼って置く小さい窓（保存はしない）。
+    /// ドラッグで移動・ホイールで拡大縮小・Ctrl+ホイールで透け具合・Esc / ダブルクリックで閉じる
+    /// </summary>
+    public sealed class PinWindow : Window
+    {
+        /// <summary>影を描くための余白</summary>
+        private const double Pad = 10;
+        private static readonly List<PinWindow> All = new();
+
+        private readonly BitmapSource _image;
+        private readonly Image _view;
+        private readonly TextBlock _badgeText;
+        private readonly Border _badge;
+        private double _zoom = 1;
+        private bool _offscreen;
+
+        public static void Open(BitmapSource image, D.Point? at = null)
+        {
+            var w = new PinWindow(image, at);
+            All.Add(w);
+            w.Show();
+            w.Activate();
+        }
+
+        public static void CloseAll()
+        {
+            foreach (var w in All.ToList()) w.Close();
+        }
+
+        public static void OpenClipboard()
+        {
+            if (ImageIo.FromClipboard() is { } image) Open(image);
+            else Toast.Error(Loc.T("pin.noImage"));
+        }
+
+        public static void OpenFile()
+        {
+            var d = new OpenFileDialog
+            {
+                Title = Loc.T("dialog.openImage"),
+                Filter = Loc.T("dialog.images") + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff",
+                InitialDirectory = SavePaths.Root(App.Settings),
+            };
+            if (d.ShowDialog() != true) return;
+            try { Open(ImageIo.Load(d.FileName)); }
+            catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            {
+                Toast.Error(Loc.T("editor.openFailed", e.Message));
+            }
+        }
+
+        public static Window ForSnapshot(BitmapSource image) => new PinWindow(image, null) { _offscreen = true };
+
+        private PinWindow(BitmapSource image, D.Point? at)
+        {
+            var s = App.Settings;
+            _image = image;
+            Title = "Novasnap";
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
+            Background = Brushes.Transparent;
+            ResizeMode = ResizeMode.NoResize;
+            ShowInTaskbar = false;
+            Topmost = true;
+            SizeToContent = SizeToContent.WidthAndHeight;
+            SetResourceReference(FontFamilyProperty, "UiFont");
+            SetResourceReference(FontSizeProperty, "BaseFontSize");
+            Look.Language(this);
+
+            _view = new Image { Source = image, Stretch = Stretch.Fill, Width = image.PixelWidth, Height = image.PixelHeight };
+            var frame = new Border { Child = _view, BorderThickness = new Thickness(s.PinBorder ? 1 : 0) };
+            frame.SetResourceReference(Border.BorderBrushProperty, "Accent");
+            if (s.PinBorder) frame.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Opacity = 0.5 };
+
+            _badgeText = Ui.Text("", "Text", 12, num: true);
+            _badge = new Border { Child = _badgeText, Padding = new Thickness(8, 3, 8, 3), Opacity = 0, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6) };
+            _badge.SetResourceReference(Border.BackgroundProperty, "Bg1");
+            _badge.CornerRadius = Ui.Radius("RadiusM");
+
+            var root = new Grid { Margin = new Thickness(Pad) };
+            root.Children.Add(frame);
+            root.Children.Add(_badge);
+            Content = root;
+            Opacity = s.PinOpacity / 100.0;
+            ContextMenu = Menu();
+
+            SourceInitialized += (_, _) =>
+            {
+                var h = new WindowInteropHelper(this).Handle;
+                long ex = Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE).ToInt64();
+                Native.SetWindowLongPtr(h, Native.GWL_EXSTYLE, new IntPtr(ex | Native.WS_EX_TOOLWINDOW));
+                if (_offscreen) return;
+                var p = at ?? Center();
+                Native.SetWindowPos(h, Native.HWND_TOPMOST, p.X, p.Y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+                Resize();
+                // 画像の左上が、撮った場所に重なるようにする
+                var dpi = VisualTreeHelper.GetDpi(this);
+                double edge = Pad + (App.Settings.PinBorder ? 1 : 0);
+                if (at != null)
+                    Native.SetWindowPos(h, Native.HWND_TOPMOST, p.X - (int)Math.Round(edge * dpi.DpiScaleX), p.Y - (int)Math.Round(edge * dpi.DpiScaleY),
+                        0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            };
+            DpiChanged += (_, _) => Resize();
+            Loaded += (_, _) => Ui.FadeIn(root, 0);
+            Closed += (_, _) => All.Remove(this);
+
+            MouseLeftButtonDown += (_, e) =>
+            {
+                if (e.ClickCount == 2 && App.Settings.PinDoubleClickClose) { Close(); return; }
+                if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+            };
+            MouseDown += (_, e) => { if (e.ChangedButton == MouseButton.Middle) Close(); };
+            MouseWheel += (_, e) =>
+            {
+                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) SetOpacity(Opacity + Math.Sign(e.Delta) * 0.1);
+                else SetZoom(_zoom * (e.Delta > 0 ? 1.1 : 1 / 1.1));
+            };
+            KeyDown += OnKey;
+        }
+
+        /// <summary>撮った場所が無い時は、カーソルのある画面の中央</summary>
+        private D.Point Center()
+        {
+            var b = Monitors.Get(0).Bounds;
+            _zoom = Math.Min(1, Math.Min(b.Width * 0.8 / _image.PixelWidth, b.Height * 0.8 / _image.PixelHeight));
+            int shift = All.Count % 8 * 24;
+            return new D.Point(b.X + (int)(b.Width - _image.PixelWidth * _zoom) / 2 + shift, b.Y + (int)(b.Height - _image.PixelHeight * _zoom) / 2 + shift);
+        }
+
+        /// <summary>画像の 1 画素が画面の 1 画素（× 拡大率）になる大きさ</summary>
+        private void Resize()
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            _view.Width = Math.Max(1, _image.PixelWidth * _zoom / dpi.DpiScaleX);
+            _view.Height = Math.Max(1, _image.PixelHeight * _zoom / dpi.DpiScaleY);
+            RenderOptions.SetBitmapScalingMode(_view, Math.Abs(_zoom - 1) < 0.001 ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+        }
+
+        private void SetZoom(double zoom)
+        {
+            zoom = Math.Clamp(zoom, 0.1, 8);
+            if (Math.Abs(zoom - 1) < 0.04) zoom = 1;
+            _zoom = zoom;
+            Resize();
+            Badge($"{zoom * 100:0}%");
+        }
+
+        private void SetOpacity(double opacity)
+        {
+            Opacity = Math.Clamp(Math.Round(opacity, 2), 0.2, 1);
+            Badge($"{Loc.T("pin.opacity")} {Opacity * 100:0}%");
+        }
+
+        private void Badge(string text)
+        {
+            _badgeText.Text = text;
+            _badge.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(500)) { BeginTime = TimeSpan.FromMilliseconds(700), FillBehavior = FillBehavior.Stop });
+        }
+
+        private void OnKey(object sender, KeyEventArgs e)
+        {
+            bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+            int step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 10 : 1;
+            var dpi = VisualTreeHelper.GetDpi(this);
+            switch (e.Key)
+            {
+                case Key.Escape: Close(); break;
+                case Key.C when ctrl: _ = ImageIo.CopyAsync(_image); break;
+                case Key.S when ctrl: SaveAs(); break;
+                case Key.E when ctrl: Edit(); break;
+                case Key.D0: case Key.NumPad0: SetZoom(1); break;
+                case Key.Add: case Key.OemPlus: SetZoom(_zoom * 1.1); break;
+                case Key.Subtract: case Key.OemMinus: SetZoom(_zoom / 1.1); break;
+                case Key.Left: Left -= step / dpi.DpiScaleX; break;
+                case Key.Right: Left += step / dpi.DpiScaleX; break;
+                case Key.Up: Top -= step / dpi.DpiScaleY; break;
+                case Key.Down: Top += step / dpi.DpiScaleY; break;
+                default: return;
+            }
+            e.Handled = true;
+        }
+
+        private ContextMenu Menu()
+        {
+            var menu = new ContextMenu();
+            MenuItem Item(string key, Action act, string? gesture = null)
+            {
+                var m = new MenuItem { Header = Loc.T(key), InputGestureText = gesture ?? "" };
+                m.Click += (_, _) => act();
+                menu.Items.Add(m);
+                return m;
+            }
+            Item("pin.copy", () => _ = ImageIo.CopyAsync(_image), "Ctrl+C");
+            Item("pin.save", SaveAs, "Ctrl+S");
+            Item("pin.edit", Edit, "Ctrl+E");
+            menu.Items.Add(new Separator());
+            Item("pin.actualSize", () => SetZoom(1), "0");
+            var opacity = new MenuItem { Header = Loc.T("pin.opacity") };
+            foreach (var v in new[] { 100, 80, 60, 40, 20 })
+            {
+                var m = new MenuItem { Header = v + "%" };
+                m.Click += (_, _) => SetOpacity(v / 100.0);
+                opacity.Items.Add(m);
+            }
+            menu.Items.Add(opacity);
+            var top = Item("pin.topmost", () => { });
+            top.IsCheckable = true;
+            top.IsChecked = true;
+            top.Click += (_, _) => Topmost = top.IsChecked;
+            menu.Items.Add(new Separator());
+            Item("pin.close", Close, "Esc");
+            Item("pin.closeAll", CloseAll);
+            return menu;
+        }
+
+        private void Edit()
+        {
+            var name = SavePaths.FileName(App.Settings.NamePattern, DateTime.Now, null, App.Settings.MainFolder);
+            EditorWindow.Open(_image, null, name, SavePaths.Root(App.Settings));
+        }
+
+        private void SaveAs()
+        {
+            var s = App.Settings;
+            var d = new SaveFileDialog
+            {
+                Title = Loc.T("dialog.saveImage"),
+                Filter = "PNG|*.png|JPEG|*.jpg|BMP|*.bmp",
+                FilterIndex = s.Format == "jpg" ? 2 : s.Format == "bmp" ? 3 : 1,
+                FileName = SavePaths.FileName(s.NamePattern, DateTime.Now, null, s.MainFolder),
+            };
+            var dir = SavePaths.Root(s);
+            if (Directory.Exists(dir)) d.InitialDirectory = dir;
+            if (d.ShowDialog(this) != true) return;
+            try { ImageIo.Save(_image, d.FileName, s.JpegQuality); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                Toast.Error(Loc.T("editor.saveFailed", e.Message));
+            }
+        }
+    }
+}

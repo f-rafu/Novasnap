@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Novasnap.Model;
+using Novasnap.Sys;
+using ScreenDataCalc.Core;
+using D = System.Drawing;
+
+namespace Novasnap.UI
+{
+    /// <summary>
+    /// 見た目の確認用。画面外で開いて PNG に保存して終わる（中身は見本。保存・キーの監視はしない）。
+    /// --snapshot out.png --view settings-general|keys|capture|save|toast|pin|look / overlay-rect|window|full|free / toast / editor / pin
+    /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--nav top] [--bar bottom|left|right]
+    /// </summary>
+    internal static class Snapshot
+    {
+        public static void Run(string path, string[] args)
+        {
+            string Arg(string name, string fallback) =>
+                Array.IndexOf(args, name) is var i && i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
+
+            var s = App.Settings;
+            s.Language = Arg("--lang", s.Language);
+            if (Array.IndexOf(args, "--light") >= 0) s.BaseMode = "light";
+            s.NavPosition = Arg("--nav", s.NavPosition);
+            s.BarPosition = Arg("--bar", s.BarPosition);
+            App.ApplyLanguage();
+
+            var view = Arg("--view", "settings-general");
+            Window w;
+            if (view.StartsWith("overlay"))
+            {
+                var mode = view.Split('-') is { Length: > 1 } parts ? parts[1] : Modes.Rect;
+                var monitor = new MonitorInfo { Number = 1, Bounds = new D.Rectangle(-20000, 0, 1280, 720), Primary = true };
+                var shot = Sample(monitor.Bounds);
+                w = CaptureOverlay.ForSnapshot(shot, monitor, mode, new D.Point(-19880, 200), new D.Point(-19380, 470));
+            }
+            else if (view == "toast")
+                w = Toast.ForSnapshot(new ToastInfo(SampleImage(1280, 720), Path.Combine(SavePaths.Root(s), "2026-12", "Notepad", "Novasnap_20261224_101500.png"),
+                    "Novasnap_20261224_101500", SavePaths.Root(s), "Notepad", D.Rectangle.Empty) { Copied = true, Sample = true });
+            else if (view == "editor")
+                w = EditorWindow.ForSnapshot(SampleImage(960, 540));
+            else if (view == "pin")
+                w = PinWindow.ForSnapshot(SampleImage(480, 270));
+            else
+            {
+                var settings = new SettingsWindow(true);
+                settings.ShowTab(view.Replace("settings-", ""));
+                w = settings;
+            }
+
+            bool overlay = view.StartsWith("overlay");
+            if (!overlay)
+            {
+                w.WindowStartupLocation = WindowStartupLocation.Manual;
+                w.Left = -20000;
+                w.Top = 0;
+            }
+            w.ShowInTaskbar = false;
+            // 利用者の入力を奪わない（前面にならない・有効にならない窓にする）
+            w.ShowActivated = false;
+            w.SourceInitialized += (_, _) =>
+            {
+                var h = new WindowInteropHelper(w).Handle;
+                long ex = Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE).ToInt64();
+                Native.SetWindowLongPtr(h, Native.GWL_EXSTYLE, new IntPtr(ex | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW));
+            };
+            w.Show();
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+            t.Tick += (_, _) =>
+            {
+                t.Stop();
+                Save(w, path);
+                Application.Current.Shutdown();
+            };
+            t.Start();
+        }
+
+        private static Shot Sample(D.Rectangle area) => new()
+        {
+            Image = SampleImage(area.Width, area.Height),
+            Area = area,
+            Windows = new List<WinItem>
+            {
+                new(IntPtr.Zero, new D.Rectangle(area.X + 120, area.Y + 170, 620, 420), "Notepad", false),
+                new(IntPtr.Zero, new D.Rectangle(area.X + 620, area.Y + 260, 540, 380), "Google Chrome", false),
+            },
+        };
+
+        /// <summary>見本の「画面」</summary>
+        public static BitmapSource SampleImage(int width, int height)
+        {
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                double k = width / 1280.0;
+                dc.PushTransform(new ScaleTransform(k, k));
+                SolidColorBrush B(byte r, byte g, byte b) => new(Color.FromRgb(r, g, b));
+                dc.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0x2B, 0x58, 0x76), Color.FromRgb(0x4E, 0x43, 0x76), 35), null, new Rect(0, 0, 1280, 720));
+                void Window(double x, double y, double w, double h, string title)
+                {
+                    dc.DrawRoundedRectangle(B(0xF4, 0xF4, 0xF6), null, new Rect(x, y, w, h), 8, 8);
+                    dc.DrawRectangle(B(0xDD, 0xDD, 0xE3), null, new Rect(x, y + 6, w, 28));
+                    Text(title, x + 14, y + 10, 14, B(0x22, 0x22, 0x28));
+                    for (int i = 0; i < (h - 70) / 34; i++)
+                        dc.DrawRoundedRectangle(B(0xC8, 0xC8, 0xD2), null, new Rect(x + 20, y + 56 + i * 34, w - 60 - i * 37 % 160, 12), 6, 6);
+                }
+                void Text(string text, double x, double y, double size, Brush brush) =>
+                    dc.DrawText(new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), size, brush, 1), new Point(x, y));
+                Window(620, 260, 540, 380, "Google Chrome");
+                Window(120, 170, 620, 420, "Notepad");
+                dc.DrawRectangle(B(0x18, 0x18, 0x20), null, new Rect(0, 680, 1280, 40));
+                Text("10:15", 1216, 690, 14, Brushes.White);
+                dc.Pop();
+            }
+            return ImageIo.Render(visual, width, height);
+        }
+
+        private static void Save(Window w, string path)
+        {
+            w.UpdateLayout();
+            var root = (FrameworkElement)w.Content;
+            int pw = (int)Math.Ceiling(root.ActualWidth + root.Margin.Left + root.Margin.Right), ph = (int)Math.Ceiling(root.ActualHeight + root.Margin.Top + root.Margin.Bottom);
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(ScreenDataCalc.UI.Ui.B("Bg0"), null, new Rect(0, 0, pw, ph));
+                // 枠を決めておかないと、中身の端に合わせて引き伸ばされて余白が消える
+                var brush = new VisualBrush(root) { ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, pw, ph), Stretch = Stretch.None };
+                dc.DrawRectangle(brush, null, new Rect(0, 0, pw, ph));
+            }
+            ImageIo.Save(ImageIo.Render(dv, pw, ph), path);
+        }
+    }
+}

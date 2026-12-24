@@ -1,0 +1,165 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace Novasnap.Model
+{
+    /// <summary>撮り方</summary>
+    public static class Modes
+    {
+        public const string Rect = "rect", Window = "window", Full = "full", Free = "free";
+        public static readonly string[] All = { Rect, Window, Full, Free };
+    }
+
+    /// <summary>ショートカットキーで始める動作</summary>
+    public static class HotkeyActions
+    {
+        public const string Capture = "capture", Full = "full", Window = "window", Pin = "pin";
+        public static readonly string[] All = { Capture, Full, Window, Pin };
+    }
+
+    public sealed class Hotkey
+    {
+        /// <summary>"Ctrl+Shift+A" の形。空なら使わない</summary>
+        public string Keys { get; set; } = "";
+        /// <summary>押したキーをほかのアプリに渡さない</summary>
+        public bool Swallow { get; set; } = true;
+    }
+
+    public sealed class AppSettings
+    {
+        // ---- 一般 ----
+        /// <summary>auto か言語コード（ja / en …）</summary>
+        public string Language { get; set; } = "auto";
+        /// <summary>設定画面を閉じても通知領域に残る</summary>
+        public bool CloseToTray { get; set; } = true;
+
+        // ---- ショートカット ----
+        public Hotkey HotkeyCapture { get; set; } = new() { Keys = "PrintScreen" };
+        public Hotkey HotkeyFull { get; set; } = new() { Keys = "Shift+PrintScreen" };
+        public Hotkey HotkeyWindow { get; set; } = new() { Keys = "" };
+        public Hotkey HotkeyPin { get; set; } = new() { Keys = "Ctrl+PrintScreen" };
+        /// <summary>PrtSc を修飾キーとの組み合わせも含めて、ほかのアプリに一切渡さない</summary>
+        public bool BlockPrintScreen { get; set; }
+
+        public Hotkey Of(string action) => action switch
+        {
+            HotkeyActions.Full => HotkeyFull,
+            HotkeyActions.Window => HotkeyWindow,
+            HotkeyActions.Pin => HotkeyPin,
+            _ => HotkeyCapture,
+        };
+
+        // ---- 撮影 ----
+        public string DefaultMode { get; set; } = Modes.Rect;
+        /// <summary>前に使った撮り方で始める</summary>
+        public bool RememberMode { get; set; }
+        public string LastMode { get; set; } = Modes.Rect;
+        public bool CopyToClipboard { get; set; } = true;
+        /// <summary>全画面の範囲: all = すべての画面 / cursor = カーソルのある画面</summary>
+        public string FullScope { get; set; } = "all";
+
+        // ---- 撮影中の簡易パネル ----
+        /// <summary>top / bottom / left / right</summary>
+        public string BarPosition { get; set; } = "top";
+        /// <summary>パネルに出す撮り方（並び順）</summary>
+        public List<string> BarModes { get; set; } = Modes.All.ToList();
+        public bool BarLabels { get; set; } = true;
+        public bool BarDelay { get; set; } = true;
+        public bool BarPin { get; set; } = true;
+        public bool ShowGuides { get; set; } = true;
+        public bool ShowSize { get; set; } = true;
+        public bool ShowMagnifier { get; set; } = true;
+        /// <summary>選んでいない場所を暗くする強さ（%）</summary>
+        public int DimPercent { get; set; } = 40;
+
+        // ---- 保存 ----
+        public bool AutoSave { get; set; } = true;
+        /// <summary>空なら 画像フォルダ\Novasnap</summary>
+        public string SaveDir { get; set; } = "";
+        /// <summary>png / jpg / bmp</summary>
+        public string Format { get; set; } = "png";
+        public int JpegQuality { get; set; } = 92;
+        public string NamePattern { get; set; } = "Novasnap_{date}_{time}";
+        public bool MonthFolder { get; set; } = true;
+        /// <summary>月のフォルダ名（日付の書式）</summary>
+        public string MonthFormat { get; set; } = "yyyy-MM";
+        public bool AppFolder { get; set; } = true;
+        /// <summary>month-app（月の中にアプリ） / app-month（アプリの中に月）</summary>
+        public string FolderOrder { get; set; } = "month-app";
+        /// <summary>全画面・アプリが決まらない時のフォルダ名</summary>
+        public string MainFolder { get; set; } = "Main";
+        /// <summary>アプリの名前: title = アプリの表示名 / process = 実行ファイル名</summary>
+        public string AppNameFrom { get; set; } = "title";
+
+        // ---- 通知 ----
+        public bool Toast { get; set; } = true;
+        /// <summary>tl / tr / bl / br</summary>
+        public string ToastPosition { get; set; } = "br";
+        public int ToastSeconds { get; set; } = 5;
+        public bool ToastThumbnail { get; set; } = true;
+        /// <summary>capture = 撮った画面 / primary = メインの画面</summary>
+        public string ToastMonitor { get; set; } = "capture";
+
+        // ---- 参考表示 ----
+        public int PinOpacity { get; set; } = 100;
+        public bool PinBorder { get; set; } = true;
+        /// <summary>ダブルクリックで閉じる</summary>
+        public bool PinDoubleClickClose { get; set; } = true;
+
+        // ---- 見た目 ----
+        public string BaseMode { get; set; } = "dark";
+        public int AccentHue { get; set; }
+        public int AccentSat { get; set; } = 90;
+        public int AccentLight { get; set; }
+        public string UiFont { get; set; } = "";
+        public double FontSize { get; set; } = 13;
+        /// <summary>設定画面のタブの場所: left / top</summary>
+        public string NavPosition { get; set; } = "left";
+
+        // ---- エディタ ----
+        public string EditorColor { get; set; } = "#FFFF3B30";
+        public double EditorWidth { get; set; } = 4;
+        public double EditorFontSize { get; set; } = 24;
+        public string EditorFont { get; set; } = "";
+
+        /// <summary>読み込んだ値のおかしい所を直す</summary>
+        public AppSettings Normalize()
+        {
+            HotkeyCapture ??= new(); HotkeyFull ??= new(); HotkeyWindow ??= new(); HotkeyPin ??= new();
+            foreach (var h in new[] { HotkeyCapture, HotkeyFull, HotkeyWindow, HotkeyPin }) h.Keys ??= "";
+            Language ??= "auto";
+            SaveDir ??= "";
+            UiFont ??= "";
+            EditorFont ??= "";
+            if (BaseMode is not ("dark" or "light")) BaseMode = "dark";
+            if (ToastMonitor is not ("capture" or "primary")) ToastMonitor = "capture";
+            if (AppNameFrom is not ("title" or "process")) AppNameFrom = "title";
+            if (EditorColor == null || !Regex.IsMatch(EditorColor, "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$")) EditorColor = "#FFFF3B30";
+            EditorWidth = System.Math.Clamp(EditorWidth, 1, 30);
+            EditorFontSize = System.Math.Clamp(EditorFontSize, 10, 96);
+            BarModes = (BarModes ?? new()).Where(m => Modes.All.Contains(m)).Distinct().ToList();
+            if (BarModes.Count == 0) BarModes = Modes.All.ToList();
+            if (!Modes.All.Contains(DefaultMode)) DefaultMode = Modes.Rect;
+            if (!Modes.All.Contains(LastMode)) LastMode = Modes.Rect;
+            if (Format is not ("png" or "jpg" or "bmp")) Format = "png";
+            if (FullScope is not ("all" or "cursor")) FullScope = "all";
+            if (BarPosition is not ("top" or "bottom" or "left" or "right")) BarPosition = "top";
+            if (ToastPosition is not ("tl" or "tr" or "bl" or "br")) ToastPosition = "br";
+            if (FolderOrder is not ("month-app" or "app-month")) FolderOrder = "month-app";
+            if (NavPosition is not ("left" or "top")) NavPosition = "left";
+            DimPercent = System.Math.Clamp(DimPercent, 0, 80);
+            JpegQuality = System.Math.Clamp(JpegQuality, 30, 100);
+            ToastSeconds = System.Math.Clamp(ToastSeconds, 1, 60);
+            PinOpacity = System.Math.Clamp(PinOpacity, 20, 100);
+            FontSize = System.Math.Clamp(FontSize, 10, 18);
+            AccentHue = System.Math.Clamp(AccentHue, -180, 180);
+            AccentSat = System.Math.Clamp(AccentSat, 0, 100);
+            AccentLight = System.Math.Clamp(AccentLight, -20, 20);
+            if (string.IsNullOrWhiteSpace(NamePattern)) NamePattern = "Novasnap_{date}_{time}";
+            if (string.IsNullOrWhiteSpace(MonthFormat)) MonthFormat = "yyyy-MM";
+            if (string.IsNullOrWhiteSpace(MainFolder)) MainFolder = "Main";
+            return this;
+        }
+    }
+}

@@ -1,0 +1,258 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using Microsoft.Win32;
+using Novasnap.Model;
+using Novasnap.Sys;
+using ScreenDataCalc.UI;
+using D = System.Drawing;
+
+namespace Novasnap.UI
+{
+    /// <summary>保存・通知・参考表示の各タブ</summary>
+    public sealed partial class SettingsWindow
+    {
+        /// <summary>例の表示や見本に使うアプリの名前</summary>
+        private const string SampleApp = "chrome";
+
+        // =====================================================================
+        // 保存
+        // =====================================================================
+
+        private void BuildSave()
+        {
+            var preview = Ui.Note("");
+            preview.SetResourceReference(TextBlock.ForegroundProperty, "Text2");
+            void Preview()
+            {
+                var now = DateTime.Now;
+                var file = SavePaths.FileName(S.NamePattern, now, SampleApp, S.MainFolder) + "." + S.Format;
+                preview.Text = Loc.T("save.preview", Path.Combine(SavePaths.Folder(S, now, SampleApp), file));
+            }
+            void Changed()
+            {
+                Touch();
+                Preview();
+            }
+
+            SaveWhere(Changed);
+            SaveFolders(Changed, preview);
+            SaveFile(Changed);
+            Preview();
+        }
+
+        private void SaveWhere(Action changed)
+        {
+            bool setting = false;
+            TextBox dir = null!;
+            void ShowDir()
+            {
+                setting = true;
+                dir.Text = SavePaths.Root(S);
+                setting = false;
+            }
+            dir = Ui.Box(SavePaths.Root(S), text =>
+            {
+                if (setting) return;
+                var t = text.Trim();
+                // 途中まで打った相対パスは当てない（起動した場所の下に保存してしまう）
+                if (t.Length > 0 && !Path.IsPathFullyQualified(Environment.ExpandEnvironmentVariables(t))) return;
+                S.SaveDir = t;
+                changed();
+            });
+            dir.LostKeyboardFocus += (_, _) => ShowDir();
+
+            void SetDir(string value)
+            {
+                S.SaveDir = value;
+                ShowDir();
+                changed();
+            }
+            var browse = Ui.Btn(Loc.T("save.browse"), Ui.IcFolder, click: () =>
+            {
+                var d = new OpenFolderDialog { Title = Loc.T("dialog.pickFolder") };
+                var root = SavePaths.Root(S);
+                if (Directory.Exists(root)) d.InitialDirectory = root;
+                if (d.ShowDialog(this) == true) SetDir(d.FolderName);
+            });
+            var reset = Ui.Btn(Loc.T("save.default"), click: () => SetDir(""));
+            var open = Ui.Btn(Loc.T("save.open"), click: Shell.OpenSaveFolder);
+
+            var field = Fld(Loc.T("save.dir"), dir);
+            field.Margin = new Thickness(0, 0, 0, 6);
+            var buttons = Buttons(browse, reset, open);
+            buttons.Margin = new Thickness(150, 0, 0, 4);
+
+            Group(Loc.T("save.where"),
+                Sw(Loc.T("save.auto"), S.AutoSave, v => { S.AutoSave = v; Touch(); }, Loc.T("save.autoNote")),
+                field, buttons);
+        }
+
+        private void SaveFolders(Action changed, TextBlock preview)
+        {
+            var today = DateTime.Now;
+            var formats = new List<string> { "yyyy-MM", "yyyyMM", "yyyy_MM", "yyyy年MM月" };
+            if (!formats.Contains(S.MonthFormat)) formats.Add(S.MonthFormat);   // 設定ファイルに手で書いた形
+            var monthFormat = Ui.Combo(formats.Select(f => (f, SavePaths.Month(f, today))), S.MonthFormat,
+                v => { S.MonthFormat = v; changed(); }, 200);
+            monthFormat.HorizontalAlignment = HorizontalAlignment.Left;
+
+            var main = Ui.Box(S.MainFolder, v =>
+            {
+                S.MainFolder = string.IsNullOrWhiteSpace(v) ? "Main" : v;
+                changed();
+            });
+            main.Width = 200;
+            main.HorizontalAlignment = HorizontalAlignment.Left;
+            main.LostKeyboardFocus += (_, _) => main.Text = S.MainFolder;
+
+            var order = Choice(
+                (Loc.T("save.orderMonthApp"), S.FolderOrder != "app-month", () => { S.FolderOrder = "month-app"; changed(); }),
+                (Loc.T("save.orderAppMonth"), S.FolderOrder == "app-month", () => { S.FolderOrder = "app-month"; changed(); }));
+            var appName = Choice(
+                (Loc.T("save.appTitle"), S.AppNameFrom != "process", () => { S.AppNameFrom = "title"; changed(); }),
+                (Loc.T("save.appProcess"), S.AppNameFrom == "process", () => { S.AppNameFrom = "process"; changed(); }));
+
+            void Sync()
+            {
+                monthFormat.IsEnabled = S.MonthFolder;
+                Enable(order, S.MonthFolder && S.AppFolder);
+            }
+            Sync();
+
+            preview.Margin = new Thickness(0, 4, 0, 8);
+            Group(Loc.T("save.folders"),
+                Sw(Loc.T("save.month"), S.MonthFolder, v => { S.MonthFolder = v; Sync(); changed(); }),
+                Fld(Loc.T("save.monthFormat"), monthFormat),
+                Sw(Loc.T("save.app"), S.AppFolder, v => { S.AppFolder = v; Sync(); changed(); }, Loc.T("save.appNote")),
+                Fld(Loc.T("save.main"), main),
+                Fld(Loc.T("save.order"), order),
+                Fld(Loc.T("save.appName"), appName),
+                preview);
+        }
+
+        private void SaveFile(Action changed)
+        {
+            var quality = SliderRow(Loc.T("save.quality"), 30, 100, S.JpegQuality, new AppSettings().JpegQuality,
+                v => { S.JpegQuality = v; Touch(); });
+            Enable(quality, S.Format == "jpg");
+
+            var format = Choice(new[] { "png", "jpg", "bmp" }.Select(f => (f.ToUpperInvariant(), S.Format == f, (Action)(() =>
+            {
+                S.Format = f;
+                Enable(quality, f == "jpg");
+                changed();
+            }))).ToArray());
+
+            var name = Ui.Box(S.NamePattern, v =>
+            {
+                S.NamePattern = string.IsNullOrWhiteSpace(v) ? new AppSettings().NamePattern : v;
+                changed();
+            });
+            name.LostKeyboardFocus += (_, _) => name.Text = S.NamePattern;
+            var note = Ui.Note(Loc.T("save.nameNote"));
+            note.Margin = new Thickness(150, -4, 0, 8);
+
+            Group(Loc.T("save.file"),
+                Fld(Loc.T("save.format"), format),
+                quality,
+                Fld(Loc.T("save.name"), name),
+                note);
+        }
+
+        // =====================================================================
+        // 通知
+        // =====================================================================
+
+        private void BuildToast()
+        {
+            var monitor = Choice(
+                (Loc.T("notify.monitorCapture"), S.ToastMonitor != "primary", () => { S.ToastMonitor = "capture"; Touch(); }),
+                (Loc.T("notify.monitorPrimary"), S.ToastMonitor == "primary", () => { S.ToastMonitor = "primary"; Touch(); }));
+            var test = Ui.Btn(Loc.T("notify.test"), click: TestToast);
+
+            Group(Loc.T("notify.group"),
+                Sw(Loc.T("notify.enable"), S.Toast, v => { S.Toast = v; Touch(); }),
+                Fld(Loc.T("notify.position"), CornerPicker(), top: true),
+                SliderRow(Loc.T("notify.seconds"), 1, 30, S.ToastSeconds, new AppSettings().ToastSeconds, v => { S.ToastSeconds = v; Touch(); }),
+                Sw(Loc.T("notify.thumbnail"), S.ToastThumbnail, v => { S.ToastThumbnail = v; Touch(); }),
+                Fld(Loc.T("notify.monitor"), monitor),
+                Ui.Note(Loc.T("notify.note")),
+                Buttons(test));
+        }
+
+        /// <summary>画面を模した四角の四隅から、通知を出す場所を選ぶ</summary>
+        private static Grid CornerPicker()
+        {
+            var g = new Grid { Width = 160, Height = 90, HorizontalAlignment = HorizontalAlignment.Left };
+            var screen = new Border { BorderThickness = new Thickness(1) };
+            screen.SetResourceReference(Border.CornerRadiusProperty, "RadiusL");
+            screen.SetResourceReference(Border.BackgroundProperty, "Bg0");
+            screen.SetResourceReference(Border.BorderBrushProperty, "Line2");
+            g.Children.Add(screen);
+
+            var all = new List<ToggleButton>();
+            foreach (var (pos, x, y) in new[]
+            {
+                ("tl", HorizontalAlignment.Left, VerticalAlignment.Top), ("tr", HorizontalAlignment.Right, VerticalAlignment.Top),
+                ("bl", HorizontalAlignment.Left, VerticalAlignment.Bottom), ("br", HorizontalAlignment.Right, VerticalAlignment.Bottom),
+            })
+            {
+                var mark = new Border { Width = 22, Height = 10, CornerRadius = new CornerRadius(2) };
+                var b = new ToggleButton
+                {
+                    Content = mark, IsChecked = S.ToastPosition == pos, Width = 40, Height = 28, Padding = new Thickness(0),
+                    Margin = new Thickness(6), HorizontalAlignment = x, VerticalAlignment = y, ToolTip = Loc.T("pos." + pos),
+                };
+                b.SetResourceReference(StyleProperty, "ChipToggle");
+                mark.SetBinding(Border.BackgroundProperty, new Binding(nameof(ToggleButton.Foreground)) { Source = b });
+                Ui.AutomationName(b, Loc.T("pos." + pos));
+                b.Click += (_, _) =>
+                {
+                    foreach (var o in all) o.IsChecked = ReferenceEquals(o, b);
+                    S.ToastPosition = pos;
+                    Touch();
+                };
+                all.Add(b);
+                g.Children.Add(b);
+            }
+            return g;
+        }
+
+        private static void TestToast()
+        {
+            var now = DateTime.Now;
+            var name = SavePaths.FileName(S.NamePattern, now, SampleApp, S.MainFolder);
+            var path = Path.Combine(SavePaths.Folder(S, now, SampleApp), name + "." + S.Format);
+            Toast.Show(new ToastInfo(Snapshot.SampleImage(640, 360), path, name, SavePaths.Root(S), SampleApp, D.Rectangle.Empty)
+            {
+                Copied = true,
+                Sample = true,
+            });
+        }
+
+        // =====================================================================
+        // 参考表示
+        // =====================================================================
+
+        private void BuildPin()
+        {
+            Group(Loc.T("pinset.group"),
+                SliderRow(Loc.T("pinset.opacity"), 20, 100, S.PinOpacity, new AppSettings().PinOpacity, v => { S.PinOpacity = v; Touch(); }),
+                Sw(Loc.T("pinset.border"), S.PinBorder, v => { S.PinBorder = v; Touch(); }),
+                Sw(Loc.T("pinset.doubleClick"), S.PinDoubleClickClose, v => { S.PinDoubleClickClose = v; Touch(); }),
+                Ui.Note(Loc.T("pinset.help")));
+
+            Group(Loc.T("pinset.open"), Buttons(
+                Ui.Btn(Loc.T("pinset.fromClipboard"), Ui.IcCopy, click: PinWindow.OpenClipboard),
+                Ui.Btn(Loc.T("pinset.fromFile"), Ui.IcFolder, click: PinWindow.OpenFile),
+                Ui.Btn(Loc.T("pin.closeAll"), Ui.IcClose, click: PinWindow.CloseAll)));
+        }
+    }
+}
