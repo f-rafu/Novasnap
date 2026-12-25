@@ -28,6 +28,7 @@ namespace Novasnap.UI
             if (focus is ComboBoxItem or ComboBox { IsDropDownOpen: true } or MenuItem or System.Windows.Controls.ContextMenu) return;
             var mods = Keyboard.Modifiers;
             if (mods.HasFlag(ModifierKeys.Alt)) return;
+
             bool ctrl = mods.HasFlag(ModifierKeys.Control), shift = mods.HasFlag(ModifierKeys.Shift);
             // カラーパネルの中のキーは、そちらに任せる（保存は効かせる）
             if (_pickerPopup.IsOpen && Within(focus, _picker))
@@ -45,6 +46,10 @@ namespace Novasnap.UI
                 if (key == Key.Z && !shift) Undo();
                 else if (key == Key.Y || key == Key.Z) Redo();
                 else if (key == Key.C) _ = CopyAsync();
+                else if (key == Key.V) PasteImage();
+                else if (key == Key.D && _selected >= 0) Duplicate();
+                else if (key == Key.OemCloseBrackets && _selected >= 0) Reorder(front: true);
+                else if (key == Key.OemOpenBrackets && _selected >= 0) Reorder(front: false);
                 else return;
             }
             else if (key == Key.Enter && _tool == Tool.Crop && !_layer.Crop.IsEmpty) ApplyCrop();
@@ -59,10 +64,11 @@ namespace Novasnap.UI
             e.Handled = true;
         }
 
-        /// <summary>Esc: カラーパネルを閉じる → （下の段に居れば入力欄に戻る →）文字入力の取り消し → 切り抜きの取り消し → 選択解除 → 閉じる</summary>
+        /// <summary>Esc: カラーパネルを閉じる → 色取りをやめる → （下の段に居れば入力欄に戻る →）文字入力の取り消し → 切り抜きの取り消し → 選択解除 → 閉じる</summary>
         private void Back()
         {
             if (_pickerPopup.IsOpen) _pickerPopup.IsOpen = false;
+            else if (_dropping) SetDropping(false);
             else if (_box != null && Within(Keyboard.FocusedElement, _styleRow)) _box.Focus();
             else if (_box != null)
             {
@@ -175,6 +181,32 @@ namespace Novasnap.UI
             Say(Loc.T(ok ? "editor.copied" : "editor.copyFailed"), !ok);
         }
 
+        private void Duplicate()
+        {
+            CommitText();
+            AbortDrag();
+            if (_selected < 0) return;
+            var item = _state.Items[_selected].Moved(new Vector(12, 12));
+            if (item.Kind == AnnotKind.Step) item = item with { Number = NextNumber() };
+            Push(_state.Items.Add(item));
+            SetTool(Tool.Select);
+            Select(_state.Items.Count - 1);
+        }
+
+        /// <summary>選んだものを一番前・一番後ろへ（効果は、線や文字より常に下）</summary>
+        private void Reorder(bool front)
+        {
+            CommitText();
+            AbortDrag();
+            if (_selected < 0) return;
+            var item = _state.Items[_selected];
+            var rest = _state.Items.RemoveAt(_selected);
+            int to = front ? rest.Count : 0;
+            if (to == _selected) return;
+            Push(rest.Insert(to, item));
+            Select(to);
+        }
+
         /// <summary>画像（書き込みは含めない）の文字を読み取って、クリップボードへ</summary>
         private async Task ReadTextAsync()
         {
@@ -182,14 +214,7 @@ namespace Novasnap.UI
             _ocrButton.IsEnabled = false;
             try
             {
-                var image = _state.Image;
-                // 大きい画像は読み方を何通りも試すと遅く、結果もほぼ変わらない
-                var options = new OcrOptions("auto", (long)image.PixelWidth * image.PixelHeight > 500_000 ? "none" : "auto");
-                var text = await Task.Run(async () =>
-                {
-                    using var bmp = ImageIo.ToGdi(image);
-                    return await OcrReader.ReadAsync(bmp, options);
-                });
+                var text = await ImageIo.ReadTextAsync(_state.Image);
                 if (text.Length == 0) Say(Loc.T("editor.ocrNone"));
                 else if (await ClipboardIo.SetAsync(text)) Say(Loc.T("editor.ocrDone", text.Count(c => !char.IsControl(c))));
                 else Say(Loc.T("editor.copyFailed"), true);

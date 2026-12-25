@@ -67,6 +67,18 @@ namespace Novasnap.Sys
             return rtb;
         }
 
+        /// <summary>画像の文字を読み取る。読み取りの部品が無ければ InvalidOperationException</summary>
+        public static Task<string> ReadTextAsync(BitmapSource image)
+        {
+            // 大きい画像は読み方を何通りも試すと遅く、結果もほぼ変わらない
+            var options = new OcrOptions("auto", (long)image.PixelWidth * image.PixelHeight > 500_000 ? "none" : "auto");
+            return Task.Run(async () =>
+            {
+                using var bmp = ToGdi(image);
+                return await OcrReader.ReadAsync(bmp, options);
+            });
+        }
+
         public static byte[] Png(BitmapSource image) => Encode(new PngBitmapEncoder(), image);
 
         /// <summary>拡張子（png / jpg / bmp）の形で保存する。フォルダは作る</summary>

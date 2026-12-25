@@ -19,7 +19,7 @@ namespace Novasnap.UI
 {
     /// <summary>
     /// 見た目の確認用。画面外で開いて PNG に保存して終わる（中身は見本。保存・キーの監視はしない）。
-    /// --snapshot out.png --view settings-general|keys|capture|save|toast|pin|look / overlay-rect|window|full|free|snap / toast / editor|editor-text|editor-color / pin / pin-hover|pin-hover-white / pin-menu
+    /// --snapshot out.png --view settings-general|keys|capture|save|command|toast|pin|look / overlay-rect|window|full|free|snap / toast|toast-custom / editor|editor-text|editor-color|editor-shapes / pin / pin-hover|pin-hover-white / pin-menu
     /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--nav top] [--bar bottom|left|right] [--end（設定画面を一番下まで送る）] [--width 窓の幅]
     /// </summary>
     internal static class Snapshot
@@ -57,10 +57,18 @@ namespace Novasnap.UI
                 var shot = Sample(monitor.Bounds, snap);
                 w = CaptureOverlay.ForSnapshot(shot, monitor, mode, new D.Point(-19880, 200), cursor, snap, pin);
             }
-            else if (view == "toast")
+            else if (view is "toast" or "toast-custom")
+            {
+                if (view == "toast-custom")
+                {
+                    Commands(s);
+                    (s.ToastLayout, s.ToastWidth) = ("big", 420);
+                    s.ToastButtons = ToastActions.Buttons.Append(ToastActions.Command(s.Commands[0].Id)).ToList();
+                }
                 w = Toast.ForSnapshot(new ToastInfo(SampleImage(1280, 720), Path.Combine(SavePaths.Root(s), "2026-12", "Notepad", "Novasnap_20261224_101500.png"),
                     "Novasnap_20261224_101500", SavePaths.Root(s), "Notepad", D.Rectangle.Empty) { Copied = true, Sample = true });
-            else if (view is "editor" or "editor-text" or "editor-color")
+            }
+            else if (view is "editor" or "editor-text" or "editor-color" or "editor-shapes")
                 w = EditorWindow.ForSnapshot(SampleImage(960, 540), view);
             else if (view == "pin")
                 w = PinWindow.ForSnapshot(SampleImage(480, 270));
@@ -74,6 +82,7 @@ namespace Novasnap.UI
             }
             else
             {
+                if (view is "settings-command" or "settings-toast") Commands(s);
                 var settings = new SettingsWindow(true);
                 settings.ShowTab(view.Replace("settings-", ""));
                 if (Array.IndexOf(args, "--end") >= 0) settings.ContentRendered += (_, _) => settings.ScrollToEnd();
@@ -112,6 +121,13 @@ namespace Novasnap.UI
                 Application.Current.Shutdown();
             };
             t.Start();
+        }
+
+        /// <summary>コマンドの欄の見本（保存はしない）</summary>
+        private static void Commands(AppSettings s)
+        {
+            if (s.Commands.Count > 0) return;
+            s.Commands.Add(new UserCommand { Name = Loc.T("command.paintName"), Program = "mspaint.exe", Hotkey = new() { Keys = "Ctrl+Shift+P" } }.Normalize());
         }
 
         /// <summary>右クリックメニューは別の窓に開くので撮れない。開かずに組んで、サブメニューの中身と横に並べた絵にする</summary>

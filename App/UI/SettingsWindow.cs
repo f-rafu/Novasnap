@@ -15,18 +15,18 @@ using ScreenDataCalc.UI;
 namespace Novasnap.UI
 {
     /// <summary>
-    /// 設定画面（このアプリの主画面）。一般 / ショートカット / 撮影 / 保存 / 通知 / 参考表示 / 見た目 の 7 タブ。
+    /// 設定画面（このアプリの主画面）。一般 / ショートカット / 撮影 / 保存 / コマンド / 通知 / 参考表示 / 見た目 の 8 タブ。
     /// 変えたらその場で反映し、少し遅らせてまとめて保存する（<see cref="App.SettingsChanged"/>）
     /// </summary>
     public sealed partial class SettingsWindow : Window
     {
         private static AppSettings S => App.Settings;
 
-        /// <summary>タブ（名前と、左のナビに出すアイコン）。順番は Ctrl+1〜7 と同じ</summary>
+        /// <summary>タブ（名前と、左のナビに出すアイコン）。順番は Ctrl+1〜8 と同じ</summary>
         private static readonly (string Key, string Glyph)[] Tabs =
         {
             ("general", "\uE713"), ("keys", "\uE765"), ("capture", "\uE722"), ("save", "\uE74E"),
-            ("toast", "\uEA8F"), ("pin", "\uE718"), ("look", "\uE790"),
+            ("command", "\uE756"), ("toast", "\uEA8F"), ("pin", "\uE718"), ("look", "\uE790"),
         };
 
         private readonly bool _snapshot;
@@ -102,8 +102,8 @@ namespace Novasnap.UI
                 return;
             }
             if (mods != ModifierKeys.Control) return;
-            int n = e.Key >= Key.D1 && e.Key <= Key.D7 ? e.Key - Key.D1
-                : e.Key >= Key.NumPad1 && e.Key <= Key.NumPad7 ? e.Key - Key.NumPad1 : -1;
+            int n = e.Key >= Key.D1 && e.Key <= Key.D8 ? e.Key - Key.D1
+                : e.Key >= Key.NumPad1 && e.Key <= Key.NumPad8 ? e.Key - Key.NumPad1 : -1;
             if (n < 0) return;
             e.Handled = true;
             ShowTab(Tabs[n].Key);
@@ -252,6 +252,7 @@ namespace Novasnap.UI
                 case "keys": BuildKeys(); break;
                 case "capture": BuildCapture(); break;
                 case "save": BuildSave(); break;
+                case "command": BuildCommand(); break;
                 case "toast": BuildToast(); break;
                 case "pin": BuildPin(); break;
                 case "look": BuildLook(); break;

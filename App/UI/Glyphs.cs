@@ -37,7 +37,15 @@ namespace Novasnap.UI
             Trash = "M3,4 H13 M6,4 V2 H10 V4 M4,4 L5,14 H11 L12,4 M7,7 V11 M9,7 V11",
             Copy = "M5,5 H13 V14 H5 Z M3,11 V2 H11",
             Save = "M2,2 H11 L14,5 V14 H2 Z M5,2 V6 H10 V2 M4,14 V9 H12 V14",
-            Ocr = "M2,5 V2 H5 M11,2 H14 V5 M14,11 V14 H11 M5,14 H2 V11 M5,6 H11 M8,6 V11";
+            Ocr = "M2,5 V2 H5 M11,2 H14 V5 M14,11 V14 H11 M5,14 H2 V11 M5,6 H11 M8,6 V11",
+            Balloon = "M2,2 H14 V10 H8 L3,14 L5,10 H2 Z",
+            Step = "M8,2 C11.3,2 14,4.7 14,8 C14,11.3 11.3,14 8,14 C4.7,14 2,11.3 2,8 C2,4.7 4.7,2 8,2 Z M6.5,6.5 L8.5,5 V11",
+            Pixelate = "M2,2 H6 V6 H2 Z M10,2 H14 V6 H10 Z M6,6 H10 V10 H6 Z M2,10 H6 V14 H2 Z M10,10 H14 V14 H10 Z",
+            Blur = "M8,2 C10,5 12.5,7.5 12.5,10 C12.5,12.5 10.5,14 8,14 C5.5,14 3.5,12.5 3.5,10 C3.5,7.5 6,5 8,2 Z M6,10 C6,11 6.8,12 8,12",
+            Wipe = "M2,3 H11 V8 M2,3 V12 H7 M9.5,13.5 L13.5,9.5 M9.5,9.5 L13.5,13.5",
+            Picture = "M2,3 H14 V13 H2 Z M2,11 L6,7 L9,10 L11,8.5 L14,11 M10,5.5 H11.5",
+            Command = "M2,4 L6,8 L2,12 M8,12 H14",
+            Dropper = "M10,3 L11.5,1.8 C12.8,0.8 15,3 14.2,4.5 L13,6 M9,4 L12,7 M10,5 L4,11 L3,13 L5,12 L11,6";
 
         /// <summary>線の太さ</summary>
         public const double Stroke = 1.4;

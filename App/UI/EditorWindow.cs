@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -12,12 +13,12 @@ using ScreenDataCalc.UI;
 namespace Novasnap.UI
 {
     /// <summary>
-    /// 撮った画像の編集（ペン・図形・文字・切り抜き・文字認識）。
-    /// ここは窓の組み立てと状態。帯は Bar、画像の上の操作は Canvas、保存などは Actions
+    /// 撮った画像の編集（ペン・図形・文字・隠す効果・画像の貼り付けと回転・切り抜き・文字認識・コマンド）。
+    /// ここは窓の組み立てと状態。帯は Bar、下の段は Style、画像の上の操作は Canvas、画像全体の操作は Image、保存などは Actions
     /// </summary>
     public sealed partial class EditorWindow : Window
     {
-        private enum Tool { Select, Pen, Marker, Eraser, Line, Arrow, Frame, Ellipse, Box, Text, Crop }
+        private enum Tool { Select, Pen, Marker, Eraser, Line, Arrow, Frame, Ellipse, Box, Text, Balloon, Step, Pixelate, Blur, Wipe, Crop }
 
         /// <summary>画像と書き込みの一式。書き換えずに作り直して、元に戻す時はそのまま取り出す</summary>
         private sealed record State(BitmapSource Image, ImmutableList<Annot> Items);
@@ -39,12 +40,14 @@ namespace Novasnap.UI
 
         /// <summary>
         /// 見た目の確認用（見本の書き込みを足した窓）。
-        /// editor = ペン / editor-text = 書いた文字を「選択」で選んだ所 / editor-color = 図形の道具でカラーパネルを出した所
+        /// editor = ペン / editor-text = 書いた文字を「選択」で選んだ所 / editor-color = 図形の道具でカラーパネルを出した所 /
+        /// editor-shapes = 吹き出し・番号・モザイク・ぼかしを置いて、枠を選んだ所
         /// </summary>
         public static Window ForSnapshot(BitmapSource image, string view)
         {
             var w = new EditorWindow(image, null, "Novasnap_20261224_101500", "") { ShowActivated = false };
-            w.AddSamples();
+            if (view == "editor-shapes") w.AddShapeSamples();
+            else w.AddSamples();
             if (view == "editor-text")
             {
                 w.SetTool(Tool.Select);
@@ -75,7 +78,8 @@ namespace Novasnap.UI
             var dpi = VisualTreeHelper.GetDpi(this);
             MinWidth = Math.Min(820, work.Width);
             MinHeight = Math.Min(520, work.Height);
-            Width = Math.Clamp(image.PixelWidth / dpi.DpiScaleX + 56, MinWidth, Math.Max(MinWidth, work.Width * 0.9));
+            double bar = Math.Min(1060, work.Width); // 道具の帯が 1 段に収まる幅。開いた後はこれより狭くもできる
+            Width = Math.Clamp(image.PixelWidth / dpi.DpiScaleX + 56, bar, Math.Max(bar, work.Width * 0.9));
             Height = Math.Clamp(image.PixelHeight / dpi.DpiScaleY + 220, MinHeight, Math.Max(MinHeight, work.Height * 0.9));
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
@@ -131,6 +135,27 @@ namespace Novasnap.UI
             }
             else Push(next);
             (_merged, _mergedKey) = (next, (what, _selected));
+        }
+
+        private void AddShapeSamples()
+        {
+            var image = _state.Image;
+            double w = image.PixelWidth, h = image.PixelHeight;
+            Annot Make(AnnotKind kind, Color color, params (double X, double Y)[] at) =>
+                new(kind, color, 4, at.Select(p => new Point(w * p.X, h * p.Y)).ToImmutableArray());
+            var items = ImmutableList.Create(
+                Make(AnnotKind.Pixelate, default, (0.11, 0.33), (0.45, 0.47)) with { Strength = 12 },
+                Make(AnnotKind.Blur, default, (0.50, 0.40), (0.88, 0.55)) with { Strength = 9 },
+                Make(AnnotKind.Arrow, Palette[1], (0.20, 0.90), (0.42, 0.74)) with { BothEnds = true, Shadow = true, Dash = LineDash.Dash },
+                Make(AnnotKind.Balloon, Palette[4], (0.56, 0.30), (0.62, 0.12)) with { Text = "吹き出し", Fill = Colors.White, Shadow = true, FontSize = 26 },
+                Make(AnnotKind.Step, Palette[0], (0.08, 0.20)) with { Number = 1, FontSize = 28, Shadow = true },
+                Make(AnnotKind.Step, Palette[0], (0.08, 0.64)) with { Number = 2, FontSize = 28, Shadow = true },
+                Make(AnnotKind.Text, Palette[7], (0.50, 0.84)) with { Text = "縁取り / Outline", FontSize = 30, Outline = true },
+                Make(AnnotKind.Ellipse, Palette[3], (0.62, 0.62), (0.80, 0.78)) with { Fill = Color.FromArgb(0x66, 0x34, 0xC7, 0x59) },
+                Make(AnnotKind.Frame, Palette[0], (0.09, 0.56), (0.45, 0.76)) with { Radius = 14, Shadow = true });
+            _state = _saved = new State(image, items);
+            SetTool(Tool.Select);
+            Select(items.Count - 1);
         }
 
         /// <summary>今の状態を画面に出す</summary>

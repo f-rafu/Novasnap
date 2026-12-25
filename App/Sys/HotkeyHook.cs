@@ -36,6 +36,10 @@ namespace Novasnap.Sys
                 var h = s.Of(action);
                 if (KeySpec.TryParse(h.Keys, out var mods, out var vk)) list.Add(new HotkeyBinding(new Chord(mods, vk), action, h.Swallow));
             }
+            // 同じキーなら、撮影のキーが先に当たる
+            foreach (var c in s.Commands)
+                if (KeySpec.TryParse(c.Hotkey.Keys, out var mods, out var vk))
+                    list.Add(new HotkeyBinding(new Chord(mods, vk), ToastActions.Command(c.Id), c.Hotkey.Swallow));
             lock (Gate) Matcher.Set(list);
         }
 

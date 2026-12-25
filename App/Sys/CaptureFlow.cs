@@ -12,7 +12,7 @@ using D = System.Drawing;
 
 namespace Novasnap.Sys
 {
-    /// <summary>撮影の流れ: 画面を止める → 囲む → 保存・コピー → 通知（または参考表示）</summary>
+    /// <summary>撮影の流れ: 画面を止める → 囲む → 保存・コピー → 通知（または参考表示）→ 撮った後にすること・コマンド</summary>
     public static class CaptureFlow
     {
         private static bool _busy;
@@ -29,9 +29,17 @@ namespace Novasnap.Sys
             catch (AggregateException) { }   // 失敗は撮った側で知らせる
         }
 
+        /// <summary>action は <see cref="HotkeyActions"/> の名前か、コマンドのキー（"cmd:id"）</summary>
         public static async Task Start(string action)
         {
             if (_busy) return;
+            UserCommand? command = null;
+            if (ToastActions.CommandId(action) is { } id)
+            {
+                command = S.Command(id);
+                if (command == null) return;
+                action = command.Capture;
+            }
             _busy = true;
             try
             {
@@ -42,18 +50,18 @@ namespace Novasnap.Sys
                     case HotkeyActions.Full:
                         {
                             var r = FullRect(shot);
-                            if (shot.Crop(r) is { } image) Output(shot, image, null, r);
+                            if (shot.Crop(r) is { } image) Output(shot, image, null, r, command);
                             break;
                         }
                     case HotkeyActions.Window:
                         {
                             var w = shot.Foreground;
                             var r = w?.Bounds ?? Monitors.Get(0).Bounds;
-                            if (shot.Crop(r) is { } image) Output(shot, image, w == null || w.Shell || w.Own ? null : w.Name, r);
+                            if (shot.Crop(r) is { } image) Output(shot, image, w == null || w.Shell || w.Own ? null : w.Name, r, command);
                             break;
                         }
                     default:
-                        await SelectAsync(shot, action == HotkeyActions.Pin);
+                        await SelectAsync(shot, action == HotkeyActions.Pin, command);
                         break;
                 }
             }
@@ -67,7 +75,7 @@ namespace Novasnap.Sys
 
         private static D.Rectangle FullRect(Shot shot) => S.FullScope == "cursor" ? Monitors.Get(0).Bounds : shot.Area;
 
-        private static async Task SelectAsync(Shot shot, bool pin)
+        private static async Task SelectAsync(Shot shot, bool pin, UserCommand? command)
         {
             var mode = S.RememberMode ? S.LastMode : S.DefaultMode;
             if (!S.BarModes.Contains(mode)) mode = S.BarModes[0];
@@ -93,54 +101,74 @@ namespace Novasnap.Sys
                     Modes.Window => pick.App,
                     _ => shot.AppOf(r),
                 };
-                Output(shot, image, app, r);
+                Output(shot, image, app, r, command);
             }
         }
 
         /// <summary>
         /// 撮れたらすぐ通知（と音）を出し、保存とコピーは後ろで行う（3840×1088 で合わせて 200〜300ms かかるため）。
-        /// 失敗したら、失敗の通知に差し替える
+        /// 失敗したら、失敗の通知に差し替える。command はキーで指定されたコマンド
         /// </summary>
-        private static void Output(Shot shot, BitmapSource image, string? app, D.Rectangle from)
+        private static void Output(Shot shot, BitmapSource image, string? app, D.Rectangle from, UserCommand? command)
         {
             if (string.IsNullOrWhiteSpace(app)) app = null;
             var folder = SavePaths.Folder(S, shot.Time, app);
             var name = SavePaths.FileName(S.NamePattern, shot.Time, app, S.MainFolder);
-            string? path = null;
+            var commands = S.Commands.Where(c => c.AfterCapture && c.Id != command?.Id).ToList();
+            if (command != null) commands.Add(command);
+            string? path = null, file = null;
             var saved = Task.CompletedTask;
-            if (S.AutoSave)
+            // 保存しない設定でも、コマンドに渡す時は一時ファイルを書く
+            if (S.AutoSave || commands.Count > 0)
             {
-                var p = SavePaths.Unique(folder, name, S.Format, x => File.Exists(x) || Saving.ContainsKey(x));
+                Func<string, bool> taken = x => File.Exists(x) || Saving.ContainsKey(x);
+                var p = S.AutoSave
+                    ? SavePaths.Unique(folder, name, S.Format, taken)
+                    : SavePaths.Unique(CommandRunner.TempDir, name, "png", taken);
                 int quality = S.JpegQuality;
                 saved = Saving[p] = Task.Run(() => ImageIo.Save(image, p, quality));
-                path = p;
+                file = p;
+                if (S.AutoSave) path = p;
             }
             bool toast = S.Toast;
-            // 保存もしないし通知も出さない時は、コピーしないと画像が残らない
-            var copying = S.CopyToClipboard || path == null && !toast ? CopyInOrder(image) : null;
+            bool copyPath = S.CopyToClipboard && S.ClipboardKind == "path" && path != null;
+            // 保存もしないし通知も出さず、画面にも残さない時は、コピーしないと画像が残らない
+            bool lost = path == null && !toast && !S.AfterEdit && !S.AfterPin;
+            var copying = copyPath ? CopyInOrder(() => ClipboardIo.SetAsync(path!))
+                : S.CopyToClipboard || lost ? CopyInOrder(() => ImageIo.CopyAsync(image))
+                : null;
             var info = new ToastInfo(image, path, name, folder, app ?? S.MainFolder, from)
             {
                 Copied = copying != null ? true : null,
+                PathCopied = copyPath,
                 Saved = saved,
             };
             if (toast) Toast.Show(info);
-            _ = FinishAsync(info, copying, toast);
+            if (S.AfterPin) PinWindow.Open(image, from.Location);
+            if (S.AfterEdit) EditorWindow.Open(image, path, name, folder);
+            _ = FinishAsync(info, file, copying, toast, commands, S.AfterFolder);
         }
 
-        private static async Task FinishAsync(ToastInfo info, Task<bool>? copying, bool toast)
+        private static async Task FinishAsync(ToastInfo info, string? file, Task<bool>? copying, bool toast, List<UserCommand> commands, bool reveal)
         {
             try
             {
                 string? error = null;
                 try { await info.Saved; }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { error = e.Message; }
-                finally { if (info.Path != null) Saving.Remove(info.Path); }
+                finally { if (file != null) Saving.Remove(file); }
                 bool? copied = copying != null ? await copying : null;
-                // 保存できず通知も出していない時は、コピーしないと画像が残らない
-                if (error != null && copying == null && !toast) copied = await CopyInOrder(info.Image!);
+                // 保存できず通知も出していない時は、コピーしないと画像が残らない（パスのコピーは、ファイルが無いので画像に替える）
+                if (error != null && (info.PathCopied || copying == null && !toast)) copied = await CopyInOrder(() => ImageIo.CopyAsync(info.Image!));
                 // 保存できなかった時は、通知がオフでも知らせる
                 if (error != null || copied == false && toast)
-                    Toast.Show(info with { Path = error != null ? null : info.Path, Error = error, Copied = copied, Saved = Task.CompletedTask });
+                    Toast.Show(info with { Path = error != null ? null : info.Path, Error = error, Copied = copied, PathCopied = false, Saved = Task.CompletedTask });
+                if (error != null) return; // ファイルが無いので、この後はできない（コピーの失敗だけなら続ける）
+                if (reveal && info.Path != null) Shell.Reveal(info.Path, info.Folder);
+                if (file == null) return;
+                var values = new CommandValues(file, Path.GetDirectoryName(file) ?? "", Path.GetFileNameWithoutExtension(file), info.App,
+                    info.Image!.PixelWidth, info.Image.PixelHeight);
+                foreach (var command in commands) _ = CommandRunner.RunAsync(command, values);
             }
             catch (Exception e)
             {
@@ -150,7 +178,7 @@ namespace Novasnap.Sys
         }
 
         /// <summary>続けて撮った時も、後に撮った方がクリップボードに残るように順に置く</summary>
-        private static Task<bool> CopyInOrder(BitmapSource image)
+        private static Task<bool> CopyInOrder(Func<Task<bool>> copy)
         {
             var before = _copying;
             return _copying = Next();
@@ -159,7 +187,7 @@ namespace Novasnap.Sys
             {
                 try { await before; }
                 catch (Exception) { }   // 前の失敗は、前の撮影で知らせる
-                return await ImageIo.CopyAsync(image);
+                return await copy();
             }
         }
     }

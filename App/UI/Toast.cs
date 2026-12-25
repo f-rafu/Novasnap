@@ -1,16 +1,22 @@
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Runtime.InteropServices;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Microsoft.VisualBasic.FileIO;
+using Novasnap.Model;
 using Novasnap.Sys;
 using ScreenDataCalc.Core;
 using ScreenDataCalc.UI;
@@ -25,15 +31,17 @@ namespace Novasnap.UI
         public string? Error { get; init; }
         /// <summary>クリップボードへのコピー。null はしていない</summary>
         public bool? Copied { get; init; }
+        /// <summary>コピーしたのは画像ではなくパス</summary>
+        public bool PathCopied { get; init; }
         public bool Sample { get; init; }
         /// <summary>ファイルを書き終わるまで（通知は先に出す）</summary>
         public Task Saved { get; init; } = Task.CompletedTask;
     }
 
     /// <summary>
-    /// 撮った後の通知（Windows の通知とは別の自前の窓）。数秒で下がる。
+    /// 撮った後の通知（Windows の通知とは別の自前の窓）。場所・大きさ・出すもの・ボタン・クリックの動作は設定で決まる。
     /// 操作中のアプリからキーを奪わない。録画・画面共有には、設定でオンにした時だけ写る。
-    /// ボタン以外をクリックすると、保存先のフォルダを開く
+    /// 画像の見本は、ほかのアプリへドラッグできる
     /// </summary>
     public sealed class Toast : Window
     {
@@ -41,32 +49,45 @@ namespace Novasnap.UI
         private static Toast? _current;
 
         private readonly ToastInfo? _info;
+        private readonly bool _failed;
         private readonly Border _card;
         private readonly TranslateTransform _slide = new();
         private readonly ScaleTransform _left = new(1, 1);
         private readonly DispatcherTimer _timer = new();
+        /// <summary>消えるまで。0 は自分で閉じるまで消えない</summary>
         private readonly TimeSpan _life;
         private bool _leaving;
         private bool _offscreen;
         /// <summary>録画に映る設定で出した（撮影にも写る）</summary>
         private bool _captured;
+        /// <summary>読み取り・ドラッグなどの間は消さない</summary>
+        private bool _busy;
+        /// <summary>ボタン以外を押しているマウスのボタン</summary>
+        private MouseButton? _pressed;
+        private TextBlock _title = null!;
+        private readonly List<(string Id, Button Button)> _buttons = new();
 
         [DllImport("dwmapi.dll")] private static extern int DwmFlush();
 
         public static void Show(ToastInfo info)
         {
             CloseAll();
-            _current = new Toast(info, null);
+            _current = new Toast(info, null, info.Error != null);
             _current.Show();
             // 鳴るのは撮影の通知と「試しに出す」だけ（通知がオフの時と、失敗の知らせでは鳴らさない）
             if (App.Settings.Toast && info.Error == null && info.Copied != false) Sound.Play();
         }
 
-        /// <summary>画像の無い知らせ（失敗など）</summary>
-        public static void Error(string message)
+        /// <summary>画像の無い知らせ（失敗）</summary>
+        public static void Error(string message) => Notice(message, failed: true);
+
+        /// <summary>画像の無い知らせ（結果の一言）</summary>
+        public static void Info(string message) => Notice(message, failed: false);
+
+        private static void Notice(string message, bool failed)
         {
             CloseAll();
-            _current = new Toast(null, message);
+            _current = new Toast(null, message, failed);
             _current.Show();
         }
 
@@ -81,13 +102,16 @@ namespace Novasnap.UI
         }
 
         /// <summary>見た目の確認用</summary>
-        public static Window ForSnapshot(ToastInfo info) => new Toast(info, null) { _offscreen = true };
+        public static Window ForSnapshot(ToastInfo info) => new Toast(info, null, false) { _offscreen = true };
 
-        private Toast(ToastInfo? info, string? message)
+        private Toast(ToastInfo? info, string? message, bool failed)
         {
             _info = info;
+            _failed = failed;
             var s = App.Settings;
-            _life = TimeSpan.FromSeconds(info?.Error != null || message != null ? Math.Max(6, s.ToastSeconds) : s.ToastSeconds);
+            // 知らせは短すぎると読めないので、6 秒は出す
+            int seconds = (failed || message != null) && s.ToastSeconds > 0 ? Math.Max(6, s.ToastSeconds) : s.ToastSeconds;
+            _life = TimeSpan.FromSeconds(seconds);
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -120,13 +144,23 @@ namespace Novasnap.UI
             };
             ContentRendered += (_, _) => Enter();
             SizeChanged += (_, _) => Place();
-            MouseEnter += (_, _) => Hold();
-            MouseLeave += (_, _) => Run(_life);
+            MouseEnter += (_, _) =>
+            {
+                Hold();
+                Fade(1);
+            };
+            MouseLeave += (_, _) =>
+            {
+                if (_leaving) return;
+                Run(_life);
+                Fade(App.Settings.ToastOpacity / 100.0);
+            };
             _timer.Tick += (_, _) => Leave();
         }
 
-        private bool FromLeft => App.Settings.ToastPosition is "tl" or "bl";
-        private bool FromTop => App.Settings.ToastPosition is "tl" or "tr";
+        private static bool FromLeft => App.Settings.ToastPosition is "tl" or "bl";
+        private static bool Center => App.Settings.ToastPosition is "tc" or "bc";
+        private static bool FromTop => App.Settings.ToastPosition is "tl" or "tc" or "tr";
 
         private D.Rectangle Area()
         {
@@ -136,7 +170,7 @@ namespace Novasnap.UI
             return screen.WorkingArea;
         }
 
-        /// <summary>作業領域の角へ。位置は物理ピクセルで決める（画面ごとに拡大率が違うため）</summary>
+        /// <summary>作業領域の角・上下の中央へ。位置は物理ピクセルで決める（画面ごとに拡大率が違うため）</summary>
         private void Place()
         {
             var h = new WindowInteropHelper(this).Handle;
@@ -144,25 +178,36 @@ namespace Novasnap.UI
             var a = _offscreen ? new D.Rectangle(-20000, 0, 1280, 720) : Area();
             var dpi = VisualTreeHelper.GetDpi(this);
             int w = (int)Math.Ceiling(ActualWidth * dpi.DpiScaleX), ht = (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY);
-            int x = FromLeft ? a.Left : a.Right - w;
-            int y = FromTop ? a.Top : a.Bottom - ht;
+            int margin = (int)Math.Round(App.Settings.ToastMargin * dpi.DpiScaleX);
+            int x = Center ? a.Left + (a.Width - w) / 2 : FromLeft ? a.Left + margin : a.Right - w - margin;
+            int y = FromTop ? a.Top + margin : a.Bottom - ht - margin;
             Native.SetWindowPos(h, Native.HWND_TOPMOST, x, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         }
+
+        private void Fade(double to)
+        {
+            if (!_leaving) _card.BeginAnimation(OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(160)));
+        }
+
+        /// <summary>左右の端からは横に、中央は上下に動かす</summary>
+        private static (DependencyProperty Axis, double From) Slide() =>
+            Center ? (TranslateTransform.YProperty, FromTop ? -40 : 40) : (TranslateTransform.XProperty, FromLeft ? -80 : 80);
 
         private void Enter()
         {
             Place();
-            if (_offscreen) { _card.Opacity = 1; return; }
+            double opacity = App.Settings.ToastOpacity / 100.0;
+            if (_offscreen) { _card.Opacity = opacity; return; }
             var d = TimeSpan.FromMilliseconds(260);
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            _slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(FromLeft ? -80 : 80, 0, d) { EasingFunction = ease });
-            _card.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, d));
+            var (axis, from) = Slide();
+            _slide.BeginAnimation(axis, new DoubleAnimation(from, 0, d) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            _card.BeginAnimation(OpacityProperty, new DoubleAnimation(0, IsMouseOver ? 1 : opacity, d));
             if (!IsMouseOver) Run(_life);
         }
 
         private void Run(TimeSpan time)
         {
-            if (_leaving) return;
+            if (_leaving || _busy || time <= TimeSpan.Zero) return;
             _timer.Stop();
             _timer.Interval = time;
             _timer.Start();
@@ -177,6 +222,13 @@ namespace Novasnap.UI
             _left.ScaleX = 1;
         }
 
+        private void Busy(bool on)
+        {
+            _busy = on;
+            if (on) Hold();
+            else if (!IsMouseOver) Run(_life);
+        }
+
         /// <summary>画面の端へ下がって消える</summary>
         private void Leave()
         {
@@ -184,46 +236,50 @@ namespace Novasnap.UI
             _leaving = true;
             _timer.Stop();
             var d = TimeSpan.FromMilliseconds(220);
-            var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
             var fade = new DoubleAnimation(0, d);
             fade.Completed += (_, _) =>
             {
                 if (_current == this) _current = null;
                 Close();
             };
-            _slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(FromLeft ? -90 : 90, d) { EasingFunction = ease });
+            var (axis, from) = Slide();
+            _slide.BeginAnimation(axis, new DoubleAnimation(from, d) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
             _card.BeginAnimation(OpacityProperty, fade);
         }
 
         private Border Build(string? message)
         {
             var i = _info;
-            bool failed = message != null || i!.Error != null;
+            var s = App.Settings;
             var head = message != null ? message
                 : i!.Sample ? Loc.T("toast.sample")
                 : i.Error != null ? Loc.T("toast.failed")
                 : i.Copied == false ? Loc.T("toast.copyFailed")
-                : i.Path == null ? Loc.T("toast.copied")
+                : i.Path == null ? Loc.T(i.Copied == true ? "toast.copied" : "toast.captured")
+                : i.PathCopied ? Loc.T("toast.savedPathCopied")
                 : i.Copied == true ? Loc.T("toast.savedCopied")
                 : Loc.T("toast.saved");
 
             var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var title = Ui.Text(head, failed || i?.Copied == false ? "Danger" : "Text", 14, bold: true);
-            title.TextWrapping = TextWrapping.Wrap;
-            title.TextTrimming = TextTrimming.None;
-            texts.Children.Add(title);
+            _title = Ui.Text(head, _failed || i?.Copied == false ? "Danger" : "Text", 14, bold: true);
+            _title.TextWrapping = TextWrapping.Wrap;
+            _title.TextTrimming = TextTrimming.None;
+            texts.Children.Add(_title);
             if (i != null)
             {
                 if (i.Path != null)
                 {
-                    texts.Children.Add(Ui.Text(System.IO.Path.GetFileName(i.Path), "Text2", 12));
-                    // 保存先の下は、フォルダ分けが分かる所だけ出す
-                    var dir = System.IO.Path.GetDirectoryName(i.Path) ?? "";
-                    var above = System.IO.Path.GetDirectoryName(SavePaths.Root(App.Settings).TrimEnd('\\', '/'));
-                    if (above != null && dir.StartsWith(above, StringComparison.OrdinalIgnoreCase)) dir = System.IO.Path.GetRelativePath(above, dir);
-                    var where = Ui.Text(dir, "Text3", 11);
-                    where.ToolTip = i.Path;
-                    texts.Children.Add(where);
+                    if (s.ToastShowName) texts.Children.Add(Ui.Text(System.IO.Path.GetFileName(i.Path), "Text2", 12));
+                    if (s.ToastShowFolder)
+                    {
+                        // 保存先の下は、フォルダ分けが分かる所だけ出す
+                        var dir = System.IO.Path.GetDirectoryName(i.Path) ?? "";
+                        var above = System.IO.Path.GetDirectoryName(SavePaths.Root(s).TrimEnd('\\', '/'));
+                        if (above != null && dir.StartsWith(above, StringComparison.OrdinalIgnoreCase)) dir = System.IO.Path.GetRelativePath(above, dir);
+                        var where = Ui.Text(dir, "Text3", 11);
+                        where.ToolTip = i.Path;
+                        texts.Children.Add(where);
+                    }
                 }
                 if (i.Error != null)
                 {
@@ -232,50 +288,19 @@ namespace Novasnap.UI
                     err.TextTrimming = TextTrimming.None;
                     texts.Children.Add(err);
                 }
-                if (i.Image != null) texts.Children.Add(Ui.Text($"{i.Image.PixelWidth} × {i.Image.PixelHeight}", "Text3", 11, num: true));
+                if (i.Image != null && s.ToastShowSize) texts.Children.Add(Ui.Text($"{i.Image.PixelWidth} × {i.Image.PixelHeight}", "Text3", 11, num: true));
             }
 
-            var top = new DockPanel();
-            if (i?.Image != null && App.Settings.ToastThumbnail)
+            var body = new StackPanel { Width = s.ToastWidth };
+            body.Children.Add(WithThumb(texts));
+            var buttons = Buttons();
+            if (buttons != null) body.Children.Add(buttons);
+            var bar = new Border
             {
-                var img = new Image { Source = i.Image, Stretch = Stretch.Uniform };
-                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-                var thumb = new Border { Child = img, Width = 108, Height = 72, Margin = new Thickness(0, 0, 12, 0), BorderThickness = new Thickness(1) };
-                thumb.SetResourceReference(Border.BorderBrushProperty, "Line");
-                thumb.SetResourceReference(Border.BackgroundProperty, "Bg0");
-                DockPanel.SetDock(thumb, Dock.Left);
-                top.Children.Add(thumb);
-            }
-            top.Children.Add(texts);
-
-            var buttons = new UniformGrid { Rows = 1, Margin = new Thickness(0, 10, 0, 0) };
-            void Add(Button b)
-            {
-                b.Margin = new Thickness(buttons.Children.Count == 0 ? 0 : 6, 0, 0, 0);
-                b.MinHeight = 30;
-                b.Padding = new Thickness(4, 3, 4, 3);
-                buttons.Children.Add(b);
-            }
-            Add(Ui.Btn(Loc.T("toast.close"), click: Leave));
-            if (i != null)
-            {
-                Add(Ui.Btn(Loc.T("toast.folder"), click: () => OpenFolder(i)));
-                var edit = Ui.Btn(Loc.T("toast.edit"), style: "AccentButton", click: () =>
-                {
-                    Close();
-                    if (!i.Sample) EditorWindow.Open(i.Image!, i.Path, i.Name, i.Folder);
-                });
-                edit.IsEnabled = i.Image != null;
-                Add(edit);
-            }
-
-            var bar = new Border { Height = 3, RenderTransform = _left, RenderTransformOrigin = new Point(FromLeft ? 1 : 0, 0.5), Margin = new Thickness(0, 10, 0, 0) };
-            bar.SetResourceReference(Border.BackgroundProperty, failed ? "Danger" : "Accent");
-            bar.CornerRadius = new CornerRadius(1.5);
-
-            var body = new StackPanel { Width = 360 };
-            body.Children.Add(top);
-            body.Children.Add(buttons);
+                Height = 3, RenderTransform = _left, RenderTransformOrigin = new Point(FromLeft ? 1 : 0, 0.5), Margin = new Thickness(0, 10, 0, 0),
+                CornerRadius = new CornerRadius(1.5), Visibility = _life > TimeSpan.Zero ? Visibility.Visible : Visibility.Hidden,
+            };
+            bar.SetResourceReference(Border.BackgroundProperty, _failed ? "Danger" : "Accent");
             body.Children.Add(bar);
 
             var card = new Border { Child = body, Padding = new Thickness(14, 14, 14, 10), BorderThickness = new Thickness(1) };
@@ -283,24 +308,195 @@ namespace Novasnap.UI
             card.SetResourceReference(Border.BorderBrushProperty, "Line2");
             card.CornerRadius = Ui.Radius("RadiusXL");
             card.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.45 };
-            if (i != null)
+            if (i != null && s.ToastClick != ToastActions.None) card.Cursor = Cursors.Hand;
+            // ボタンは自分でクリックを受け取るので、ここへ来るのはボタン以外
+            card.MouseDown += (_, e) =>
             {
-                // ボタンは自分でクリックを受け取るので、ここへ来るのはボタン以外
-                card.Cursor = Cursors.Hand;
-                bool pressed = false;
-                card.MouseLeftButtonDown += (_, e) => { pressed = true; e.Handled = true; };
-                card.MouseLeftButtonUp += (_, e) =>
+                _pressed = e.ChangedButton;
+                e.Handled = true;
+            };
+            card.MouseUp += (_, e) =>
+            {
+                if (_pressed != e.ChangedButton) return;
+                _pressed = null;
+                e.Handled = true;
+                Do(e.ChangedButton switch
                 {
-                    if (!pressed) return;
-                    pressed = false;
-                    e.Handled = true;
-                    OpenFolder(i);
-                };
-            }
+                    MouseButton.Left => App.Settings.ToastClick,
+                    MouseButton.Right => App.Settings.ToastRightClick,
+                    MouseButton.Middle => App.Settings.ToastMiddleClick,
+                    _ => ToastActions.None,
+                });
+            };
             return card;
         }
 
-        private async void OpenFolder(ToastInfo i)
+        /// <summary>見本の画像と文字の並べ方</summary>
+        private UIElement WithThumb(StackPanel texts)
+        {
+            var s = App.Settings;
+            if (_info?.Image is not { } image || s.ToastLayout == "text") return texts;
+            var img = new Image { Source = image, Stretch = Stretch.Uniform };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            var thumb = new Border { Child = img, BorderThickness = new Thickness(1) };
+            thumb.SetResourceReference(Border.BorderBrushProperty, "Line");
+            thumb.SetResourceReference(Border.BackgroundProperty, "Bg0");
+            AllowDrag(thumb);
+            if (s.ToastLayout == "big")
+            {
+                thumb.Height = Math.Clamp(s.ToastWidth * (double)image.PixelHeight / image.PixelWidth, 60, s.ToastWidth * 0.7);
+                thumb.Margin = new Thickness(0, 0, 0, 10);
+                var stack = new StackPanel();
+                stack.Children.Add(thumb);
+                stack.Children.Add(texts);
+                return stack;
+            }
+            thumb.Width = 108;
+            thumb.Height = 72;
+            thumb.Margin = new Thickness(0, 0, 12, 0);
+            var row = new DockPanel();
+            DockPanel.SetDock(thumb, Dock.Left);
+            row.Children.Add(thumb);
+            row.Children.Add(texts);
+            return row;
+        }
+
+        /// <summary>見本をつかんで引くと、保存したファイルをほかのアプリへ渡せる</summary>
+        private void AllowDrag(FrameworkElement thumb)
+        {
+            if (_info is not { Path: { } path, Sample: false } i) return;
+            Point? from = null;
+            thumb.PreviewMouseLeftButtonDown += (_, e) => from = e.GetPosition(thumb);
+            thumb.PreviewMouseLeftButtonUp += (_, _) => from = null;
+            thumb.MouseMove += (_, e) =>
+            {
+                if (from is not { } at || e.LeftButton != MouseButtonState.Pressed) return;
+                var d = e.GetPosition(thumb) - at;
+                if (Math.Abs(d.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(d.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+                if (!i.Saved.IsCompletedSuccessfully || !File.Exists(path)) return;
+                from = null;
+                _pressed = null;   // 引いた後の離しは、クリックにしない
+                Busy(true);
+                try { DragDrop.DoDragDrop(thumb, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Copy); }
+                finally { Busy(false); }
+            };
+        }
+
+        private static string Label(string id) =>
+            App.Settings.Command(ToastActions.CommandId(id)) is { } command ? CommandRunner.NameOf(command) : Loc.T(id switch
+            {
+                ToastActions.Folder => "toast.folder",
+                ToastActions.Edit => "toast.edit",
+                ToastActions.Open => "toast.open",
+                ToastActions.Copy => "toast.copy",
+                ToastActions.CopyPath => "toast.copyPath",
+                ToastActions.Pin => "toast.pin",
+                ToastActions.Ocr => "toast.ocr",
+                ToastActions.Delete => "toast.delete",
+                _ => "toast.close",
+            });
+
+        private bool Possible(string id) => id switch
+        {
+            ToastActions.Close => true,
+            _ when _info == null => false,
+            ToastActions.Folder => true,
+            ToastActions.Open or ToastActions.CopyPath or ToastActions.Delete => _info.Path != null,
+            _ => _info.Image != null,
+        };
+
+        private UIElement? Buttons()
+        {
+            // 知らせには「閉じる」だけ
+            var ids = _info == null ? new List<string> { ToastActions.Close } : App.Settings.ToastButtons;
+            if (ids.Count == 0) return null;
+            int columns = Math.Clamp(App.Settings.ToastWidth / 88, 1, ids.Count);
+            var grid = new UniformGrid { Columns = columns, Margin = new Thickness(-3, 7, -3, -3) };
+            foreach (var id in ids)
+            {
+                var label = Label(id);
+                var b = Ui.Btn("", style: id == ToastActions.Edit ? "AccentButton" : "", tip: label, click: () => Do(id));
+                b.Content = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis };
+                Ui.AutomationName(b, label);
+                b.Margin = new Thickness(3);
+                b.MinHeight = 30;
+                b.Padding = new Thickness(4, 3, 4, 3);
+                b.IsEnabled = Possible(id);
+                _buttons.Add((id, b));
+                grid.Children.Add(b);
+            }
+            return grid;
+        }
+
+        private void Say(string text) => _title.Text = text;
+
+        /// <summary>ボタン・クリックの動作</summary>
+        private async void Do(string action)
+        {
+            if (_leaving || action == ToastActions.None || !Possible(action)) return;
+            if (action == ToastActions.Close) { Leave(); return; }
+            var i = _info!;
+            if (App.Settings.Command(ToastActions.CommandId(action)) is { } command)
+            {
+                Leave();
+                if (!i.Sample) await RunCommand(command, i);
+                return;
+            }
+            switch (action)
+            {
+                case ToastActions.Folder:
+                    await OpenFolder(i);
+                    break;
+                case ToastActions.Edit:
+                    Close();
+                    if (!i.Sample) EditorWindow.Open(i.Image!, i.Path, i.Name, i.Folder);
+                    break;
+                case ToastActions.Pin:
+                    Close();
+                    if (!i.Sample) PinWindow.Open(i.Image!);
+                    break;
+                case ToastActions.Open:
+                    Leave();
+                    if (!i.Sample) await OpenFile(i);
+                    break;
+                case ToastActions.Copy:
+                    Busy(true);
+                    bool copied = i.Sample || await ImageIo.CopyAsync(i.Image!);
+                    Say(Loc.T(copied ? "toast.copied" : "toast.copyFailed"));
+                    Busy(false);
+                    break;
+                case ToastActions.CopyPath:
+                    Busy(true);
+                    bool set = i.Sample || await ClipboardIo.SetAsync(i.Path!);
+                    Say(Loc.T(set ? "toast.pathCopied" : "toast.copyFailed"));
+                    Busy(false);
+                    break;
+                case ToastActions.Ocr:
+                    await ReadText(i);
+                    break;
+                case ToastActions.Delete:
+                    await Delete(i);
+                    break;
+            }
+        }
+
+        private static async Task RunCommand(UserCommand command, ToastInfo i)
+        {
+            try
+            {
+                await i.Saved;
+                // 保存していない画像は、一時ファイルで渡す
+                var file = i.Path ?? CommandRunner.TempFile(i.Image!, i.Name);
+                var folder = System.IO.Path.GetDirectoryName(file) ?? "";
+                await CommandRunner.RunAsync(command, new CommandValues(file, folder, System.IO.Path.GetFileNameWithoutExtension(file), i.App, i.Image!.PixelWidth, i.Image.PixelHeight));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                Error(Loc.T("command.failed", CommandRunner.NameOf(command), e.Message));
+            }
+        }
+
+        private async Task OpenFolder(ToastInfo i)
         {
             Leave();
             if (i.Sample) return;
@@ -308,6 +504,64 @@ namespace Novasnap.UI
             try { await i.Saved; }
             catch (Exception) { }   // 失敗は通知を差し替えて知らせる
             Shell.Reveal(i.Path, i.Path != null ? i.Folder : SavePaths.Root(App.Settings));
+        }
+
+        /// <summary>保存したファイルを、その種類の既定のアプリで開く</summary>
+        private static async Task OpenFile(ToastInfo i)
+        {
+            try
+            {
+                await i.Saved;
+                Process.Start(new ProcessStartInfo(i.Path!) { UseShellExecute = true });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception)
+            {
+                Error(Loc.T("toast.openFailed", e.Message));
+            }
+        }
+
+        private async Task ReadText(ToastInfo i)
+        {
+            Busy(true);
+            Say(Loc.T("toast.reading"));
+            try
+            {
+                var text = i.Sample ? "" : await ImageIo.ReadTextAsync(i.Image!);
+                if (text.Length == 0) Say(Loc.T("editor.ocrNone"));
+                else if (await ClipboardIo.SetAsync(text)) Say(Loc.T("editor.ocrDone", text.Count(c => !char.IsControl(c))));
+                else Say(Loc.T("toast.copyFailed"));
+            }
+            catch (InvalidOperationException e)
+            {
+                App.Log(e);
+                Say(Loc.T("editor.ocrNoEngine"));
+            }
+            catch (Exception e)
+            {
+                App.Log(e);
+                Say(Loc.T("editor.ocrFailed", e.Message));
+            }
+            finally { Busy(false); }
+        }
+
+        /// <summary>保存したファイルをごみ箱へ</summary>
+        private async Task Delete(ToastInfo i)
+        {
+            Busy(true);
+            try
+            {
+                await i.Saved;
+                if (!i.Sample) FileSystem.DeleteFile(i.Path!, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+                Say(Loc.T("toast.deleted"));
+                foreach (var (id, button) in _buttons)
+                    if (id is ToastActions.Delete or ToastActions.Open or ToastActions.CopyPath) button.IsEnabled = false;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                App.Log(e);
+                Say(Loc.T("toast.deleteFailed", e.Message));
+            }
+            finally { Busy(false); }
         }
     }
 }

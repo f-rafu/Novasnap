@@ -77,6 +77,23 @@ namespace Novasnap.Model
         /// <summary>四角形の撮り方で、画面の中の四角に吸い付く（撮影中のパネルの「スナップ」）</summary>
         public bool SnapRect { get; set; } = true;
 
+        // ---- 撮った後にすること ----
+        /// <summary>CopyToClipboard で置くもの: image = 画像 / path = 保存したファイルのパス</summary>
+        public string ClipboardKind { get; set; } = "image";
+        public bool AfterEdit { get; set; }
+        public bool AfterPin { get; set; }
+        public bool AfterFolder { get; set; }
+        public List<UserCommand> Commands { get; set; } = new();
+
+        public UserCommand? Command(string? id) => id == null ? null : Commands.FirstOrDefault(c => c.Id == id);
+
+        /// <summary>コマンドを消す。通知のボタン・クリックに割り当てていた分も外す</summary>
+        public void RemoveCommand(string id)
+        {
+            Commands.RemoveAll(c => c.Id == id);
+            CleanToastActions();
+        }
+
         // ---- 撮影中の簡易パネル ----
         /// <summary>top / bottom / left / right</summary>
         public string BarPosition { get; set; } = "top";
@@ -111,10 +128,26 @@ namespace Novasnap.Model
 
         // ---- 通知 ----
         public bool Toast { get; set; } = true;
-        /// <summary>tl / tr / bl / br</summary>
+        public static readonly string[] ToastPositions = { "tl", "tc", "tr", "bl", "bc", "br" };
         public string ToastPosition { get; set; } = "br";
+        /// <summary>消えるまでの秒数。0 は自分で閉じるまで消えない</summary>
         public int ToastSeconds { get; set; } = 5;
-        public bool ToastThumbnail { get; set; } = true;
+        /// <summary>side = 左に見本 / big = 上に大きく / text = 文字だけ</summary>
+        public string ToastLayout { get; set; } = "side";
+        public int ToastWidth { get; set; } = 360;
+        public int ToastOpacity { get; set; } = 100;
+        /// <summary>画面の端からの距離（画素。拡大率を掛ける前）</summary>
+        public int ToastMargin { get; set; }
+        public bool ToastShowName { get; set; } = true;
+        public bool ToastShowFolder { get; set; } = true;
+        public bool ToastShowSize { get; set; } = true;
+        /// <summary>通知に出すボタンと並び順（<see cref="ToastActions"/>）</summary>
+        public List<string> ToastButtons { get; set; } = ToastActions.DefaultButtons.ToList();
+        public string ToastClick { get; set; } = ToastActions.Folder;
+        public string ToastRightClick { get; set; } = ToastActions.Close;
+        public string ToastMiddleClick { get; set; } = ToastActions.None;
+        /// <summary>前の版の「画像の見本を出す」。読んだら ToastLayout に引き継いで消す</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? ToastThumbnail { get; set; }
         /// <summary>録画・画面共有に通知を映す</summary>
         public bool ToastCapture { get; set; }
         /// <summary>capture = 撮った画面 / primary = メインの画面</summary>
@@ -158,6 +191,21 @@ namespace Novasnap.Model
         public string EditorFont { get; set; } = "";
         /// <summary>カラーパネルで使った色（新しい順）</summary>
         public List<string> EditorRecentColors { get; set; } = new();
+        public const string NoColor = "#00000000";
+        /// <summary>枠・丸の塗りと、文字の背景。透明度が 0 なら無し</summary>
+        public string EditorShapeFill { get; set; } = NoColor;
+        public string EditorTextFill { get; set; } = NoColor;
+        /// <summary>吹き出しの中の色</summary>
+        public string EditorBalloonFill { get; set; } = "#FFFFFFFF";
+        /// <summary>solid / dash / dot</summary>
+        public string EditorDash { get; set; } = "solid";
+        public double EditorRadius { get; set; }
+        public bool EditorShapeShadow { get; set; }
+        public bool EditorTextShadow { get; set; }
+        public bool EditorTextOutline { get; set; }
+        public bool EditorBothEnds { get; set; }
+        public double EditorMosaic { get; set; } = 14;
+        public double EditorBlur { get; set; } = 12;
 
         /// <summary>エディタで覚える値だけを写す（画像を開くだけの起動が、ほかの設定を古い値で書き戻さないように）</summary>
         public void CopyEditorFrom(AppSettings from)
@@ -170,6 +218,27 @@ namespace Novasnap.Model
             EditorFontSize = from.EditorFontSize;
             EditorFont = from.EditorFont;
             EditorRecentColors = from.EditorRecentColors.ToList();
+            EditorShapeFill = from.EditorShapeFill;
+            EditorTextFill = from.EditorTextFill;
+            EditorBalloonFill = from.EditorBalloonFill;
+            EditorDash = from.EditorDash;
+            EditorRadius = from.EditorRadius;
+            EditorShapeShadow = from.EditorShapeShadow;
+            EditorTextShadow = from.EditorTextShadow;
+            EditorTextOutline = from.EditorTextOutline;
+            EditorBothEnds = from.EditorBothEnds;
+            EditorMosaic = from.EditorMosaic;
+            EditorBlur = from.EditorBlur;
+        }
+
+        /// <summary>無くなったコマンドや知らない名前を、通知のボタン・クリックから外す</summary>
+        private void CleanToastActions()
+        {
+            bool Known(string a, string[] builtIn) => builtIn.Contains(a) || Command(ToastActions.CommandId(a)) != null;
+            ToastButtons = (ToastButtons ?? ToastActions.DefaultButtons.ToList()).Where(a => a != null && Known(a, ToastActions.Buttons)).Distinct().ToList();
+            if (ToastClick == null || !Known(ToastClick, ToastActions.Clicks)) ToastClick = ToastActions.Folder;
+            if (ToastRightClick == null || !Known(ToastRightClick, ToastActions.Clicks)) ToastRightClick = ToastActions.Close;
+            if (ToastMiddleClick == null || !Known(ToastMiddleClick, ToastActions.Clicks)) ToastMiddleClick = ToastActions.None;
         }
 
         public void AddRecentColor(string color) =>
@@ -217,12 +286,29 @@ namespace Novasnap.Model
             NotifySoundFile ??= "";
             NotifySoundVolume = System.Math.Clamp(NotifySoundVolume, 0, 100);
             if (BarPosition is not ("top" or "bottom" or "left" or "right")) BarPosition = "top";
-            if (ToastPosition is not ("tl" or "tr" or "bl" or "br")) ToastPosition = "br";
+            if (!ToastPositions.Contains(ToastPosition)) ToastPosition = "br";
+            if (ToastThumbnail == false) ToastLayout = "text";
+            ToastThumbnail = null;
+            if (ToastLayout is not ("side" or "big" or "text")) ToastLayout = "side";
+            ToastWidth = System.Math.Clamp(ToastWidth, 280, 640);
+            ToastOpacity = System.Math.Clamp(ToastOpacity, 40, 100);
+            ToastMargin = System.Math.Clamp(ToastMargin, 0, 200);
+            if (ClipboardKind is not ("image" or "path")) ClipboardKind = "image";
+            Commands = (Commands ?? new()).Where(c => c != null).Select(c => c.Normalize()).ToList();
+            foreach (var same in Commands.GroupBy(c => c.Id).SelectMany(g => g.Skip(1)).ToList()) same.Id = UserCommand.NewId();
+            CleanToastActions();
+            EditorShapeFill = IsColor(EditorShapeFill) ? EditorShapeFill : NoColor;
+            EditorTextFill = IsColor(EditorTextFill) ? EditorTextFill : NoColor;
+            EditorBalloonFill = IsColor(EditorBalloonFill) ? EditorBalloonFill : "#FFFFFFFF";
+            if (EditorDash is not ("solid" or "dash" or "dot")) EditorDash = "solid";
+            EditorRadius = System.Math.Clamp(EditorRadius, 0, 40);
+            EditorMosaic = System.Math.Clamp(EditorMosaic, 4, 60);
+            EditorBlur = System.Math.Clamp(EditorBlur, 4, 60);
             if (FolderOrder is not ("month-app" or "app-month")) FolderOrder = "month-app";
             if (NavPosition is not ("left" or "top")) NavPosition = "left";
             DimPercent = System.Math.Clamp(DimPercent, 0, 80);
             JpegQuality = System.Math.Clamp(JpegQuality, 30, 100);
-            ToastSeconds = System.Math.Clamp(ToastSeconds, 1, 60);
+            ToastSeconds = System.Math.Clamp(ToastSeconds, 0, 60);
             PinOpacity = System.Math.Clamp(PinOpacity, 20, 100);
             FontSize = System.Math.Clamp(FontSize, 10, 18);
             AccentHue = System.Math.Clamp(AccentHue, -180, 180);

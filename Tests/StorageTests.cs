@@ -221,10 +221,10 @@ public sealed class StorageTests : IDisposable
     {
         var low = new AppSettings
         {
-            DimPercent = -1, JpegQuality = 0, ToastSeconds = 0, PinOpacity = 0, FontSize = 1,
+            DimPercent = -1, JpegQuality = 0, ToastSeconds = -1, PinOpacity = 0, FontSize = 1,
             AccentHue = -999, AccentSat = -1, AccentLight = -99,
         }.Normalize();
-        Assert.Equal((0, 30, 1, 20, 10.0, -180, 0, -20),
+        Assert.Equal((0, 30, 0, 20, 10.0, -180, 0, -20),
             (low.DimPercent, low.JpegQuality, low.ToastSeconds, low.PinOpacity, low.FontSize, low.AccentHue, low.AccentSat, low.AccentLight));
 
         var high = new AppSettings
@@ -234,5 +234,65 @@ public sealed class StorageTests : IDisposable
         }.Normalize();
         Assert.Equal((80, 100, 60, 100, 18.0, 180, 100, 20),
             (high.DimPercent, high.JpegQuality, high.ToastSeconds, high.PinOpacity, high.FontSize, high.AccentHue, high.AccentSat, high.AccentLight));
+    }
+
+    [Fact]
+    public void OldThumbnailOffBecomesTextOnlyLayout()
+    {
+        var off = Storage.Load(_dir.Write("off.json", """{ "ToastThumbnail": false }"""));
+        Assert.Equal(("text", (bool?)null), (off.ToastLayout, off.ToastThumbnail));
+        var on = Storage.Load(_dir.Write("on.json", """{ "ToastThumbnail": true }"""));
+        Assert.Equal("side", on.ToastLayout);
+        var path = _dir.File("saved.json");
+        Storage.Save(off, path);
+        Assert.DoesNotContain("ToastThumbnail", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void NoticeDefaultsKeepTheButtonsOfThePreviousVersion()
+    {
+        var s = Storage.Load(_dir.File("none.json"));
+        Assert.Equal(new[] { "close", "folder", "edit" }, s.ToastButtons);
+        Assert.Equal(("folder", "close", "none"), (s.ToastClick, s.ToastRightClick, s.ToastMiddleClick));
+        Assert.Equal((5, "br", "image"), (s.ToastSeconds, s.ToastPosition, s.ClipboardKind));
+    }
+
+    [Fact]
+    public void CommandsRoundTripAndRemovingOneClearsItsButtons()
+    {
+        var s = new AppSettings
+        {
+            Commands = new() { new UserCommand { Id = "a1", Name = "A", Program = "a.exe", AfterCapture = true, Hotkey = new() { Keys = "Ctrl+1" }, Capture = "full" } },
+            ToastButtons = new() { "cmd:a1", "copy" },
+            ToastClick = "cmd:a1",
+        };
+        var path = _dir.File("c.json");
+        Storage.Save(s, path);
+        var r = Storage.Load(path);
+        var c = Assert.Single(r.Commands);
+        Assert.Equal(("a1", "A", "a.exe", "Ctrl+1", "full", true), (c.Id, c.Name, c.Program, c.Hotkey.Keys, c.Capture, c.AfterCapture));
+        Assert.Equal(new[] { "cmd:a1", "copy" }, r.ToastButtons);
+        Assert.Equal("cmd:a1", r.ToastClick);
+
+        r.RemoveCommand("a1");
+        Assert.Empty(r.Commands);
+        Assert.Equal(new[] { "copy" }, r.ToastButtons);
+        Assert.Equal("folder", r.ToastClick);
+    }
+
+    [Fact]
+    public void BrokenNewValuesAreRepaired()
+    {
+        var s = Storage.Load(_dir.Write("bad.json", """
+            { "Commands": [ null, { "Id": "x" }, { "Id": "x", "Name": null, "Hotkey": null, "Capture": "??" } ],
+              "ToastButtons": [ "close", "nope", "close", null, "cmd:gone" ], "ToastClick": "delete", "ToastPosition": "xx",
+              "ToastWidth": 5, "ToastSeconds": -3, "ClipboardKind": null, "EditorDash": "??", "EditorShapeFill": "red" }
+            """));
+        Assert.Equal(2, s.Commands.Count);
+        Assert.NotEqual(s.Commands[0].Id, s.Commands[1].Id);
+        Assert.Equal(("", "capture", ""), (s.Commands[1].Name, s.Commands[1].Capture, s.Commands[1].Hotkey.Keys));
+        Assert.Equal(new[] { "close" }, s.ToastButtons);
+        Assert.Equal(("folder", "br", 280, 0), (s.ToastClick, s.ToastPosition, s.ToastWidth, s.ToastSeconds));
+        Assert.Equal(("image", "solid", AppSettings.NoColor), (s.ClipboardKind, s.EditorDash, s.EditorShapeFill));
     }
 }

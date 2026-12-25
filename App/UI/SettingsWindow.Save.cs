@@ -247,17 +247,45 @@ namespace Novasnap.UI
             var monitor = Choice(
                 (Loc.T("notify.monitorCapture"), S.ToastMonitor != "primary", () => { S.ToastMonitor = "capture"; Touch(); }),
                 (Loc.T("notify.monitorPrimary"), S.ToastMonitor == "primary", () => { S.ToastMonitor = "primary"; Touch(); }));
-            var test = Ui.Btn(Loc.T("notify.test"), click: TestToast);
+            var defaults = new AppSettings();
 
             Group(Loc.T("notify.group"),
                 Sw(Loc.T("notify.enable"), S.Toast, v => { S.Toast = v; Touch(); Enable(sound, v); }),
                 Fld(Loc.T("notify.position"), CornerPicker(), top: true),
-                SliderRow(Loc.T("notify.seconds"), 1, 30, S.ToastSeconds, new AppSettings().ToastSeconds, v => { S.ToastSeconds = v; Touch(); }),
-                Sw(Loc.T("notify.thumbnail"), S.ToastThumbnail, v => { S.ToastThumbnail = v; Touch(); }),
+                SliderRow(Loc.T("notify.margin"), 0, 200, S.ToastMargin, defaults.ToastMargin, v => { S.ToastMargin = v; Touch(); }),
+                SliderRow(Loc.T("notify.seconds"), 0, 60, S.ToastSeconds, defaults.ToastSeconds, v => { S.ToastSeconds = v; Touch(); }),
+                Ui.Note(Loc.T("notify.secondsNote")),
                 Sw(Loc.T("notify.capture"), S.ToastCapture, v => { S.ToastCapture = v; Touch(); }),
                 Fld(Loc.T("notify.monitor"), monitor),
+                Buttons(Ui.Btn(Loc.T("notify.test"), click: TestToast)));
+
+            var layout = Choice(new[] { ("side", "notify.layoutSide"), ("big", "notify.layoutBig"), ("text", "notify.layoutText") }
+                .Select(l => (Loc.T(l.Item2), S.ToastLayout == l.Item1, (Action)(() => { S.ToastLayout = l.Item1; Touch(); }))).ToArray());
+            Group(Loc.T("notify.look"),
+                Fld(Loc.T("notify.layout"), layout),
+                SliderRow(Loc.T("notify.width"), 280, 640, S.ToastWidth, defaults.ToastWidth, v => { S.ToastWidth = v; Touch(); }),
+                SliderRow(Loc.T("notify.opacity"), 40, 100, S.ToastOpacity, defaults.ToastOpacity, v => { S.ToastOpacity = v; Touch(); }),
+                Sw(Loc.T("notify.showName"), S.ToastShowName, v => { S.ToastShowName = v; Touch(); }),
+                Sw(Loc.T("notify.showFolder"), S.ToastShowFolder, v => { S.ToastShowFolder = v; Touch(); }),
+                Sw(Loc.T("notify.showSize"), S.ToastShowSize, v => { S.ToastShowSize = v; Touch(); }),
+                Buttons(Ui.Btn(Loc.T("notify.test"), click: TestToast)));
+
+            var commands = S.Commands.Select(c => (ToastActions.Command(c.Id), CommandRunner.NameOf(c))).ToList();
+            var buttons = ToastActions.Buttons.Select(id => (id, Loc.T("action." + id))).Concat(commands).ToList();
+            var clicks = ToastActions.Clicks.Select(id => (id, Loc.T("action." + id))).Concat(commands).ToList();
+            ComboBox Click(string value, Action<string> set)
+            {
+                var combo = Ui.Combo(clicks, value, v => { set(v); Touch(); }, 230);
+                combo.HorizontalAlignment = HorizontalAlignment.Left;
+                return combo;
+            }
+            Group(Loc.T("notify.actions"),
+                Fld(Loc.T("notify.buttons"), OrderList(buttons, () => S.ToastButtons, list => S.ToastButtons = list, 0, Loc.T("notify.buttonsNote")), top: true),
+                Fld(Loc.T("notify.click"), Click(S.ToastClick, v => S.ToastClick = v)),
+                Fld(Loc.T("notify.rightClick"), Click(S.ToastRightClick, v => S.ToastRightClick = v)),
+                Fld(Loc.T("notify.middleClick"), Click(S.ToastMiddleClick, v => S.ToastMiddleClick = v)),
                 Ui.Note(Loc.T("notify.note")),
-                Buttons(test));
+                Buttons(Ui.Btn(Loc.T("notify.test"), click: TestToast)));
             sound = SoundGroup();
             Enable(sound, S.Toast);
         }
@@ -327,10 +355,10 @@ namespace Novasnap.UI
             return Group(Loc.T("sound.group"), Fld(Loc.T("sound.kind"), kind), volume, buttons, fileName, failed);
         }
 
-        /// <summary>画面を模した四角の四隅から、通知を出す場所を選ぶ</summary>
+        /// <summary>画面を模した四角の四隅と上下の中央から、通知を出す場所を選ぶ</summary>
         private static Grid CornerPicker()
         {
-            var g = new Grid { Width = 160, Height = 90, HorizontalAlignment = HorizontalAlignment.Left };
+            var g = new Grid { Width = 180, Height = 90, HorizontalAlignment = HorizontalAlignment.Left };
             var screen = new Border { BorderThickness = new Thickness(1) };
             screen.SetResourceReference(Border.CornerRadiusProperty, "RadiusL");
             screen.SetResourceReference(Border.BackgroundProperty, "Bg0");
@@ -340,8 +368,8 @@ namespace Novasnap.UI
             var all = new List<ToggleButton>();
             foreach (var (pos, x, y) in new[]
             {
-                ("tl", HorizontalAlignment.Left, VerticalAlignment.Top), ("tr", HorizontalAlignment.Right, VerticalAlignment.Top),
-                ("bl", HorizontalAlignment.Left, VerticalAlignment.Bottom), ("br", HorizontalAlignment.Right, VerticalAlignment.Bottom),
+                ("tl", HorizontalAlignment.Left, VerticalAlignment.Top), ("tc", HorizontalAlignment.Center, VerticalAlignment.Top), ("tr", HorizontalAlignment.Right, VerticalAlignment.Top),
+                ("bl", HorizontalAlignment.Left, VerticalAlignment.Bottom), ("bc", HorizontalAlignment.Center, VerticalAlignment.Bottom), ("br", HorizontalAlignment.Right, VerticalAlignment.Bottom),
             })
             {
                 var mark = new Border { Width = 22, Height = 10, CornerRadius = new CornerRadius(2) };

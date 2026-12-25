@@ -7,15 +7,16 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Novasnap.Sys;
 using ScreenDataCalc.UI;
 
 namespace Novasnap.UI
 {
-    // 画像の上の操作（描く・選ぶ・消す・文字・切り抜き・拡大縮小）
+    // 画像の上の操作（描く・選ぶ・大きさを変える・消す・文字・切り抜き・色取り・拡大縮小）
     public sealed partial class EditorWindow
     {
-        private enum Drag { None, Draw, Move, Erase, Crop }
+        private enum Drag { None, Draw, Move, Resize, Erase, Crop }
 
         private readonly AnnotLayer _layer = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, ClipToBounds = true };
         private readonly Canvas _textLayer = new();
@@ -29,8 +30,12 @@ namespace Novasnap.UI
         private Drag _drag;
         private Point _start, _last;
         private readonly List<Point> _stroke = new();
-        /// <summary>消しゴム・移動の途中の一覧（放した時に積む）</summary>
+        /// <summary>消しゴム・移動・大きさ変えの途中の一覧（放した時に積む）</summary>
         private ImmutableList<Annot> _preview = ImmutableList<Annot>.Empty;
+        /// <summary>引いているつまみ</summary>
+        private int _handle;
+        /// <summary>次に押した所の色を取る（色の欄のスポイト）</summary>
+        private bool _dropping;
 
         private TextBox? _box;
         private Annot? _boxAnnot;
@@ -50,6 +55,7 @@ namespace Novasnap.UI
             _host.MouseLeftButtonDown += OnDown;
             _host.MouseMove += OnMove;
             _host.MouseLeftButtonUp += OnUp;
+            _host.MouseRightButtonUp += OnRightUp;
             _host.LostMouseCapture += (_, e) => { if (ReferenceEquals(e.OriginalSource, _host)) AbortDrag(); };
 
             _scroll = new ScrollViewer
@@ -67,6 +73,7 @@ namespace Novasnap.UI
             back.MouseLeftButtonDown += (_, e) =>
             {
                 if (Ui.FindParent<ScrollBar>(e.OriginalSource as DependencyObject) != null) return;
+                SetDropping(false);
                 CommitText();
                 _host.Focus();
                 if (_selected >= 0) Select(-1);
@@ -116,14 +123,41 @@ namespace Novasnap.UI
         {
             CommitText();
             AbortDrag();
+            SetDropping(false);
             if (tool == Tool.Crop && _tool != Tool.Crop) _toolBeforeCrop = _tool;
             _tool = tool;
             _layer.Crop = Rect.Empty;
             if (tool != Tool.Select && _selected >= 0) Select(-1);
+            _layer.ShowHandles = tool == Tool.Select;
             foreach (var (t, b) in _toolButtons) b.IsChecked = t == tool;
-            _host.Cursor = tool switch { Tool.Select => Cursors.Arrow, Tool.Text => Cursors.IBeam, _ => Cursors.Cross };
+            _host.Cursor = ToolCursor();
             SyncStyles();
             ShowHint();
+        }
+
+        private Cursor ToolCursor() =>
+            _dropping ? Cursors.Cross : _tool switch { Tool.Select => Cursors.Arrow, Tool.Text => Cursors.IBeam, _ => Cursors.Cross };
+
+        // ---- 色取り ----
+
+        private void SetDropping(bool on)
+        {
+            if (_dropping == on) return;
+            _dropping = on;
+            _dropper.IsChecked = on;
+            _host.Cursor = ToolCursor();
+            ShowHint();
+        }
+
+        /// <summary>書き込みも含めた、その画素の色</summary>
+        private Color Sample(Point p)
+        {
+            var image = AnnotLayer.Compose(_state.Image, _state.Items);
+            int x = Math.Clamp((int)p.X, 0, image.PixelWidth - 1), y = Math.Clamp((int)p.Y, 0, image.PixelHeight - 1);
+            var one = new FormatConvertedBitmap(new CroppedBitmap(image, new Int32Rect(x, y, 1, 1)), PixelFormats.Bgra32, null, 0);
+            var px = new byte[4];
+            one.CopyPixels(px, 4, 0);
+            return Color.FromRgb(px[2], px[1], px[0]);
         }
 
         // ---- マウス ----
@@ -131,34 +165,71 @@ namespace Novasnap.UI
         private Point Inside(Point p) =>
             new(Math.Clamp(p.X, 0, _state.Image.PixelWidth), Math.Clamp(p.Y, 0, _state.Image.PixelHeight));
 
-        /// <summary>手前にあるものから当たりを見る</summary>
+        /// <summary>手前にあるものから当たりを見る（効果は線や文字の下にある）</summary>
         private int HitItem(Point p)
         {
-            for (int i = _state.Items.Count - 1; i >= 0; i--)
-                if (_state.Items[i].Hit(p, 4)) return i;
+            double extra = 4 / Math.Min(1, _scale.ScaleX);
+            foreach (bool effects in new[] { false, true })
+                for (int i = _state.Items.Count - 1; i >= 0; i--)
+                    if (_state.Items[i].IsEffect == effects && _state.Items[i].Hit(p, extra)) return i;
             return -1;
         }
+
+        /// <summary>選んでいるもののつまみに当たるか。当たらなければ -1</summary>
+        private int HitHandle(Point p)
+        {
+            if (_selected < 0 || _selected >= _state.Items.Count) return -1;
+            var handles = _state.Items[_selected].Handles();
+            double reach = (AnnotLayer.HandleSize / 2 + 3) / _scale.ScaleX;
+            for (int i = 0; i < handles.Count; i++)
+                if (Math.Abs(handles[i].X - p.X) <= reach && Math.Abs(handles[i].Y - p.Y) <= reach) return i;
+            return -1;
+        }
+
+        private Cursor HandleCursor(Annot item, int handle) =>
+            item.Kind is AnnotKind.Line or AnnotKind.Arrow or AnnotKind.Balloon ? Cursors.Cross : handle switch
+            {
+                0 or 4 => Cursors.SizeNWSE,
+                2 or 6 => Cursors.SizeNESW,
+                1 or 5 => Cursors.SizeNS,
+                _ => Cursors.SizeWE,
+            };
 
         private void OnDown(object sender, MouseButtonEventArgs e)
         {
             e.Handled = true;
             bool wasTyping = _box != null;
+            var p = e.GetPosition(_layer);
+            if (_dropping)
+            {
+                var color = Sample(p);
+                SetDropping(false);
+                SetColor(color);
+                _box?.Focus();
+                return;
+            }
             CommitText();
             _host.Focus();
             // 文字の外を押した時は確定だけ
-            if (wasTyping && _tool == Tool.Text) return;
+            if (wasTyping && _tool is Tool.Text or Tool.Balloon) return;
 
-            var p = e.GetPosition(_layer);
             _start = _last = Inside(p);
             switch (_tool)
             {
                 case Tool.Select:
+                    _handle = HitHandle(p);
+                    if (_handle >= 0)
+                    {
+                        _preview = _state.Items;
+                        _drag = Drag.Resize;
+                        break;
+                    }
                     var hit = HitItem(p);
                     Select(hit);
                     if (hit < 0) return;
-                    if (e.ClickCount == 2 && _state.Items[hit].Kind == AnnotKind.Text)
+                    if (e.ClickCount == 2 && _state.Items[hit].Kind is AnnotKind.Text or AnnotKind.Balloon)
                     {
-                        BeginText(_state.Items[hit].Points[0], hit);
+                        BeginText(_state.Items[hit], hit);
                         return;
                     }
                     _start = p;
@@ -166,7 +237,7 @@ namespace Novasnap.UI
                     _drag = Drag.Move;
                     break;
                 case Tool.Text:
-                    BeginText(_start, -1);
+                    BeginText(NewItem(Tool.Text)! with { Points = ImmutableArray.Create(_start) }, -1);
                     return;
                 case Tool.Eraser:
                     _preview = _state.Items;
@@ -181,6 +252,8 @@ namespace Novasnap.UI
                     _stroke.Clear();
                     _stroke.Add(_start);
                     _drag = Drag.Draw;
+                    // 番号は押しただけで置ける
+                    DrawTo(_start);
                     break;
             }
             _host.CaptureMouse();
@@ -189,10 +262,13 @@ namespace Novasnap.UI
         private void OnMove(object sender, MouseEventArgs e)
         {
             var p = e.GetPosition(_layer);
+            bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
             switch (_drag)
             {
                 case Drag.None:
-                    if (_tool == Tool.Select) _host.Cursor = HitItem(p) >= 0 ? Cursors.SizeAll : Cursors.Arrow;
+                    if (_tool != Tool.Select || _dropping) break;
+                    int h = HitHandle(p);
+                    _host.Cursor = h >= 0 ? HandleCursor(_state.Items[_selected], h) : HitItem(p) >= 0 ? Cursors.SizeAll : Cursors.Arrow;
                     break;
                 case Drag.Draw:
                     DrawTo(Inside(p));
@@ -202,6 +278,14 @@ namespace Novasnap.UI
                     // 押しただけのぶれは動かさない
                     if (ReferenceEquals(_preview, _state.Items) && d.Length * _scale.ScaleX < 3) return;
                     _preview = _state.Items.SetItem(_selected, _state.Items[_selected].Moved(d));
+                    _layer.Set(_state.Image, _preview);
+                    break;
+                case Drag.Resize:
+                    var item = _state.Items[_selected];
+                    var to = Inside(p);
+                    if (shift && item.Kind is AnnotKind.Line or AnnotKind.Arrow) to = Snap45(item.Points[_handle == 0 ? ^1 : 0], to);
+                    // 画像は比を保つ（Shift で自由）。図形は Shift で比を保つ
+                    _preview = _state.Items.SetItem(_selected, item.Resized(_handle, to, shift != (item.Kind == AnnotKind.Image)));
                     _layer.Set(_state.Image, _preview);
                     break;
                 case Drag.Erase:
@@ -216,6 +300,14 @@ namespace Novasnap.UI
 
         private void DrawTo(Point p)
         {
+            bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+            if (_tool == Tool.Wipe)
+            {
+                // 始点の色で塗って消す
+                var color = _layer.Draft is { } d ? d.Color : Sample(_start);
+                _layer.Draft = new Annot(AnnotKind.Box, color, 0, ImmutableArray.Create(_start, shift ? Square(_start, p) : p));
+                return;
+            }
             if (NewItem(_tool) is not { } style) return;
             var kind = style.Kind;
             ImmutableArray<Point> points;
@@ -224,10 +316,16 @@ namespace Novasnap.UI
                 if ((p - _stroke[^1]).Length >= 1) _stroke.Add(p);
                 points = _stroke.ToImmutableArray();
             }
+            else if (kind == AnnotKind.Step) points = ImmutableArray.Create(p);
+            else if (kind == AnnotKind.Balloon)
+            {
+                // 押した所が指す先、放した所が吹き出し
+                points = ImmutableArray.Create(_start, p);
+                style = style with { Text = "…" };
+            }
             else
             {
-                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
-                    p = kind is AnnotKind.Line or AnnotKind.Arrow ? Snap45(_start, p) : Square(_start, p);
+                if (shift) p = kind is AnnotKind.Line or AnnotKind.Arrow ? Snap45(_start, p) : Square(_start, p);
                 points = ImmutableArray.Create(_start, p);
             }
             _layer.Draft = style with { Points = points };
@@ -271,9 +369,11 @@ namespace Novasnap.UI
                 case Drag.Draw:
                     var drawn = _layer.Draft;
                     _layer.Draft = null;
-                    if (drawn is { TooSmall: false }) Push(_state.Items.Add(drawn));
+                    if (drawn is { Kind: AnnotKind.Balloon }) PlaceBalloon(drawn);
+                    else if (drawn is { TooSmall: false }) Push(_state.Items.Add(drawn));
                     break;
                 case Drag.Move:
+                case Drag.Resize:
                 case Drag.Erase:
                     if (!ReferenceEquals(_preview, _state.Items)) Push(_preview);
                     break;
@@ -281,6 +381,14 @@ namespace Novasnap.UI
                     if (_layer.Crop.Width < 4 || _layer.Crop.Height < 4) _layer.Crop = Rect.Empty;
                     break;
             }
+        }
+
+        /// <summary>吹き出しの場所が決まった → 文字を打つ。ほとんど引かなければ、指す先の右上に出す</summary>
+        private void PlaceBalloon(Annot drawn)
+        {
+            var (tip, at) = (drawn.Points[0], drawn.Points[^1]);
+            if ((at - tip).Length < 12) at = Inside(tip + new Vector(drawn.FontSize, -drawn.FontSize * 2.5));
+            BeginText(drawn with { Text = "", Points = ImmutableArray.Create(tip, at) }, -1);
         }
 
         /// <summary>途中の操作をやめて、積んである状態に戻す</summary>
@@ -292,6 +400,34 @@ namespace Novasnap.UI
             _layer.Draft = null;
             _host.ReleaseMouseCapture();
             Refresh();
+        }
+
+        // ---- 右クリックのメニュー ----
+
+        private void OnRightUp(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if (_drag != Drag.None) return;
+            SetDropping(false);
+            CommitText();
+            var hit = HitItem(e.GetPosition(_layer));
+            if (hit >= 0)
+            {
+                SetTool(Tool.Select);
+                Select(hit);
+            }
+            var menu = new ContextMenu();
+            if (hit >= 0)
+            {
+                Add(menu, "editor.duplicate", "Ctrl+D", Duplicate);
+                Add(menu, "editor.front", "Ctrl+]", () => Reorder(front: true));
+                Add(menu, "editor.back", "Ctrl+[", () => Reorder(front: false));
+                Add(menu, "editor.delete", "Delete", DeleteSelected);
+                menu.Items.Add(new Separator());
+            }
+            Add(menu, "editor.paste", "Ctrl+V", PasteImage);
+            menu.PlacementTarget = _host;
+            menu.IsOpen = true;
         }
 
         // ---- 切り抜き ----
@@ -313,10 +449,10 @@ namespace Novasnap.UI
 
         // ---- 文字 ----
 
-        /// <summary>画像の上に入力欄を重ねる。index >= 0 はその文字を直す</summary>
-        private void BeginText(Point at, int index)
+        /// <summary>画像の上に入力欄を重ねる。index >= 0 はその文字を直す。吹き出しは 2 つ目の点が文字の左上</summary>
+        private void BeginText(Annot a, int index)
         {
-            var a = index >= 0 ? _state.Items[index] : NewItem(Tool.Text)! with { Points = ImmutableArray.Create(at) };
+            var at = a.Points[^1];
             var box = new TextBox { Text = a.Text, AcceptsReturn = true, Padding = new Thickness(0), MinHeight = 0 };
             box.SetResourceReference(StyleProperty, "BareTextBox");
             Ui.AutomationName(box, Loc.T("tool.text"));
@@ -332,13 +468,15 @@ namespace Novasnap.UI
                 CommitText();
                 _host.Focus();
             };
+            // 打つのに合わせて、背景や吹き出しの形を広げる
+            box.TextChanged += (_, _) => ShowBoxShape();
 
             double line = 1 / _scale.ScaleX;
             var frame = new Border { Child = box, BorderThickness = new Thickness(line) };
             frame.SetResourceReference(Border.BorderBrushProperty, "Accent");
             // 入力欄の中の文字は左に 2 空くので、確定した文字と同じ位置になるようにずらす
-            Canvas.SetLeft(frame, a.Points[0].X - 2 - line);
-            Canvas.SetTop(frame, a.Points[0].Y - line);
+            Canvas.SetLeft(frame, at.X - 2 - line);
+            Canvas.SetTop(frame, at.Y - line);
 
             (_box, _boxAnnot, _boxIndex) = (box, a, index);
             StyleBox();
@@ -358,6 +496,15 @@ namespace Novasnap.UI
             box.FontSize = a.FontSize;
             box.FontFamily = Annot.Family(a.Font);
             box.MinWidth = a.FontSize * 2;
+            ShowBoxShape();
+        }
+
+        private void ShowBoxShape()
+        {
+            if (_box is not { } box || _boxAnnot is not { } a) return;
+            _layer.Draft = a.Kind == AnnotKind.Balloon || a.Fill.A > 0
+                ? a with { Text = box.Text.Replace("\r\n", "\n"), ShapeOnly = true }
+                : null;
         }
 
         private void CommitText()
@@ -386,10 +533,18 @@ namespace Novasnap.UI
             _box = null;
             var text = box.Text.Replace("\r\n", "\n").TrimEnd();
             _textLayer.Children.Clear();
+            _layer.Draft = null;
             _layer.Hidden = -1;
             SyncStyles();
             ShowHint();
             return (text, _boxAnnot!, _boxIndex);
+        }
+
+        private static void Add(ContextMenu menu, string key, string? gesture, Action act)
+        {
+            var m = new MenuItem { Header = Loc.T(key), InputGestureText = gesture ?? "" };
+            m.Click += (_, _) => act();
+            menu.Items.Add(m);
         }
     }
 }

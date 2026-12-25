@@ -9,16 +9,17 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Novasnap.Model;
 using ScreenDataCalc.UI;
 using Shapes = System.Windows.Shapes;
 
 namespace Novasnap.UI
 {
-    // 帯の下の段（色・太さ・文字の大きさ・フォント）と、その値を当てる対象
+    // 帯の下の段（色・塗り・太さ・線の種類・文字・効果の強さ など）と、その値を当てる対象
     public sealed partial class EditorWindow
     {
         /// <summary>道具のまとまり。値はこの分類ごとに覚える</summary>
-        private enum Category { None, Pen, Shape, Text }
+        private enum Category { None, Pen, Shape, Text, Effect }
 
         /// <summary>書き込みの色の見本（画像の中身の色なので、テーマとは別に固定）</summary>
         private static readonly Color[] Palette =
@@ -30,11 +31,15 @@ namespace Novasnap.UI
         private readonly List<(Color Color, Shapes.Ellipse Ring)> _swatches = new();
 
         private StyleRow _styleRow = null!;
-        private FrameworkElement _colorGroup = null!, _widthGroup = null!, _sizeGroup = null!, _fontGroup = null!;
-        private TextBlock _note = null!, _widthText = null!;
+        private FrameworkElement _targetGroup = null!, _colorGroup = null!, _fillGroup = null!, _widthGroup = null!, _dashGroup = null!,
+            _radiusGroup = null!, _sizeGroup = null!, _fontGroup = null!, _strengthGroup = null!, _shadowGroup = null!, _bothGroup = null!, _outlineGroup = null!;
+        private TextBlock _note = null!;
         private TextBox _hexBox = null!;
-        private Slider _widthSlider = null!;
-        private ComboBox _sizeBox = null!, _fontBox = null!;
+        private (Slider Slider, TextBlock Value) _width, _alpha, _radius, _strength;
+        private ComboBox _sizeBox = null!, _fontBox = null!, _dashBox = null!;
+        private ToggleButton _lineChip = null!, _fillChip = null!, _shadowChip = null!, _bothChip = null!, _outlineChip = null!, _dropper = null!;
+        /// <summary>色の欄が、塗り（背景）の方を変える</summary>
+        private bool _fillTarget;
         private Button _moreButton = null!;
         private Shapes.Ellipse _moreRing = null!, _moreDot = null!;
         private ColorPicker _picker = null!;
@@ -55,31 +60,57 @@ namespace Novasnap.UI
             Tool.Ellipse => AnnotKind.Ellipse,
             Tool.Box => AnnotKind.Box,
             Tool.Text => AnnotKind.Text,
+            Tool.Balloon => AnnotKind.Balloon,
+            Tool.Step => AnnotKind.Step,
+            Tool.Pixelate => AnnotKind.Pixelate,
+            Tool.Blur => AnnotKind.Blur,
             _ => null,
         };
 
         private static Category CategoryOf(AnnotKind kind) => kind switch
         {
             AnnotKind.Pen or AnnotKind.Marker => Category.Pen,
-            AnnotKind.Text => Category.Text,
+            AnnotKind.Text or AnnotKind.Balloon or AnnotKind.Step => Category.Text,
+            AnnotKind.Pixelate or AnnotKind.Blur => Category.Effect,
+            AnnotKind.Image => Category.None,
             _ => Category.Shape,
         };
 
         private static Category CategoryOf(Tool tool) =>
-            tool == Tool.Eraser ? Category.Pen : KindOf(tool) is { } kind ? CategoryOf(kind) : Category.None;
+            tool == Tool.Eraser ? Category.Pen : tool == Tool.Wipe ? Category.Effect : KindOf(tool) is { } kind ? CategoryOf(kind) : Category.None;
+
+        private static bool HasFill(AnnotKind kind) => kind is AnnotKind.Frame or AnnotKind.Ellipse or AnnotKind.Text or AnnotKind.Balloon;
 
         /// <summary>その道具でこれから書くもの（覚えている値。点はまだ無い）。書かない道具は null</summary>
-        private static Annot? NewItem(Tool tool)
+        private Annot? NewItem(Tool tool)
         {
             if (KindOf(tool) is not { } kind) return null;
             var s = App.Settings;
-            var (color, width) = CategoryOf(kind) switch
+            var category = CategoryOf(kind);
+            var (color, width) = category switch
             {
                 Category.Pen => (s.EditorPenColor, s.EditorPenWidth),
                 Category.Shape => (s.EditorShapeColor, s.EditorShapeWidth),
                 _ => (s.EditorTextColor, 0),
             };
-            return new Annot(kind, Ui.ParseColor(color, Palette[0]), width, ImmutableArray<Point>.Empty) { FontSize = s.EditorFontSize, Font = s.EditorFont };
+            var fill = kind switch
+            {
+                AnnotKind.Frame or AnnotKind.Ellipse => s.EditorShapeFill,
+                AnnotKind.Text => s.EditorTextFill,
+                AnnotKind.Balloon => s.EditorBalloonFill,
+                _ => AppSettings.NoColor,
+            };
+            return new Annot(kind, Ui.ParseColor(color, Palette[0]), width, ImmutableArray<Point>.Empty)
+            {
+                FontSize = s.EditorFontSize, Font = s.EditorFont, Fill = Ui.ParseColor(fill, default),
+                Dash = category is Category.Shape or Category.Pen && kind != AnnotKind.Marker ? Enum.Parse<LineDash>(s.EditorDash, true) : LineDash.Solid,
+                Shadow = category switch { Category.Shape => s.EditorShapeShadow, Category.Text => s.EditorTextShadow, _ => false },
+                Outline = kind == AnnotKind.Text && s.EditorTextOutline,
+                Radius = kind is AnnotKind.Frame or AnnotKind.Box ? s.EditorRadius : 0,
+                BothEnds = kind == AnnotKind.Arrow && s.EditorBothEnds,
+                Strength = kind == AnnotKind.Pixelate ? s.EditorMosaic : s.EditorBlur,
+                Number = kind == AnnotKind.Step ? NextNumber() : 1,
+            };
         }
 
         /// <summary>設定の対象: 入力中の文字 > 選んでいる書き込み > 今の道具</summary>
@@ -91,6 +122,13 @@ namespace Novasnap.UI
         private void SetColor(Color color, bool merge = false)
         {
             if (Target() is not { } target) return;
+            if (_fillTarget && HasFill(target.Kind))
+            {
+                // 透け具合はそのまま。塗りが無かった時は、図形は薄く・文字の背景ははっきり
+                byte alpha = target.Fill.A > 0 ? target.Fill.A : (byte)(target.Kind is AnnotKind.Frame or AnnotKind.Ellipse ? 0x66 : 0xFF);
+                SetFill(Color.FromArgb(alpha, color.R, color.G, color.B), merge);
+                return;
+            }
             var s = App.Settings;
             var value = color.ToString(CultureInfo.InvariantCulture);
             switch (CategoryOf(target.Kind))
@@ -100,6 +138,58 @@ namespace Novasnap.UI
                 default: s.EditorTextColor = value; break;
             }
             Restyle(a => a with { Color = color }, "color", merge);
+        }
+
+        private void SetFill(Color fill, bool merge = false)
+        {
+            if (Target() is not { } target || !HasFill(target.Kind)) return;
+            var s = App.Settings;
+            var value = fill.ToString(CultureInfo.InvariantCulture);
+            if (target.Kind == AnnotKind.Text) s.EditorTextFill = value;
+            else if (target.Kind == AnnotKind.Balloon) s.EditorBalloonFill = value;
+            else s.EditorShapeFill = value;
+            Restyle(a => a with { Fill = fill }, "fill", merge);
+        }
+
+        private void SetDash(string dash)
+        {
+            App.Settings.EditorDash = dash;
+            var value = Enum.Parse<LineDash>(dash, true);
+            Restyle(a => a with { Dash = value }, "dash");
+        }
+
+        private void SetShadow(bool on)
+        {
+            if (Target() is not { } target) return;
+            if (CategoryOf(target.Kind) == Category.Shape) App.Settings.EditorShapeShadow = on;
+            else if (CategoryOf(target.Kind) == Category.Text) App.Settings.EditorTextShadow = on;
+            Restyle(a => a with { Shadow = on }, "shadow");
+        }
+
+        private void SetBothEnds(bool on)
+        {
+            App.Settings.EditorBothEnds = on;
+            Restyle(a => a with { BothEnds = on }, "both");
+        }
+
+        private void SetOutline(bool on)
+        {
+            App.Settings.EditorTextOutline = on;
+            Restyle(a => a with { Outline = on }, "outline");
+        }
+
+        private void SetRadius(double radius)
+        {
+            App.Settings.EditorRadius = radius;
+            Restyle(a => a with { Radius = radius }, "radius", true);
+        }
+
+        private void SetStrength(double strength)
+        {
+            if (Target() is not { } target) return;
+            if (target.Kind == AnnotKind.Pixelate) App.Settings.EditorMosaic = strength;
+            else App.Settings.EditorBlur = strength;
+            Restyle(a => a with { Strength = strength }, "strength", true);
         }
 
         private void SetWidth(double width)
@@ -164,35 +254,57 @@ namespace Novasnap.UI
             {
                 if (!_showing && ColorPicker.TryParseHex(_hexBox.Text, out var c)) SetColor(c, merge: true);
             };
-            _hexBox.LostKeyboardFocus += (_, _) => { if (Target() is { } a) ShowColor(a.Color, rewrite: true); };
+            _hexBox.LostKeyboardFocus += (_, _) => { if (Target() is { } a) ShowColor(Shown(a), rewrite: true); };
             _hexBox.KeyDown += (_, e) =>
             {
                 if (e.Key != System.Windows.Input.Key.Enter) return;
-                if (Target() is { } a) ShowColor(a.Color, rewrite: true);
+                if (Target() is { } a) ShowColor(Shown(a), rewrite: true);
                 if (_box != null) _box.Focus();
                 else _host.Focus();
                 e.Handled = true;
             };
             colors.Add(_hexBox);
+            _dropper = new ToggleButton { Width = 26, Height = 24, MinHeight = 24, Padding = new Thickness(0), Margin = new Thickness(4, 0, 0, 0), ToolTip = Loc.T("editor.dropper") };
+            _dropper.SetResourceReference(StyleProperty, "ChipToggle");
+            Glyphs.Put(_dropper, Glyphs.Dropper, size: 14);
+            Ui.AutomationName(_dropper, Loc.T("editor.dropper"));
+            _dropper.Click += (_, _) => SetDropping(_dropper.IsChecked == true);
+            colors.Add(_dropper);
             _colorGroup = Group("editor.color", colors.ToArray());
 
-            _widthText = Ui.Text("", "Text2", num: true);
-            _widthText.Width = 22;
-            _widthText.Margin = new Thickness(6, 0, 0, 0);
-            _widthSlider = new Slider
+            _lineChip = Chip("editor.line", () => SetFillTarget(false));
+            _fillChip = Chip("editor.fill", () => SetFillTarget(true));
+            _targetGroup = Bare(_lineChip, _fillChip);
+
+            var none = Ui.Btn(Loc.T("editor.noFill"), style: "GhostButton", click: () => { SetFill(default); _box?.Focus(); });
+            none.Margin = new Thickness(0, 0, 6, 0);
+            _alpha = StyleSlider(10, 100, 80, "editor.alpha", v =>
             {
-                Minimum = 1, Maximum = 30, Width = 100, TickFrequency = 1, IsSnapToTickEnabled = true,
-                SmallChange = 1, LargeChange = 4, VerticalAlignment = VerticalAlignment.Center,
-            };
-            Ui.AutomationName(_widthSlider, Loc.T("editor.width"));
-            _widthSlider.ValueChanged += (_, e) =>
-            {
-                _widthText.Text = e.NewValue.ToString(CultureInfo.CurrentCulture);
-                if (!_showing) SetWidth(e.NewValue);
-            };
-            _widthGroup = Group("editor.width", _widthSlider, _widthText);
-            // 押し直したら、元に戻すのも別の 1 回
-            _widthGroup.PreviewMouseLeftButtonDown += (_, _) => _merged = null;
+                if (Target() is not { } a || !HasFill(a.Kind)) return;
+                var c = a.Fill.A > 0 ? a.Fill : a.Color;
+                SetFill(Color.FromArgb((byte)Math.Round(v * 2.55), c.R, c.G, c.B), true);
+            });
+            _fillGroup = Group("editor.alpha", none, _alpha.Slider, _alpha.Value);
+
+            _width = StyleSlider(1, 30, 100, "editor.width", SetWidth);
+            _widthGroup = Group("editor.width", _width.Slider, _width.Value);
+
+            _dashBox = Ui.Combo(new[] { "solid", "dash", "dot" }.Select(v => (v, Loc.T("dash." + v))), "solid", v => { if (!_showing) SetDash(v); }, 80);
+            Ui.AutomationName(_dashBox, Loc.T("editor.dash"));
+            _dashGroup = Group("editor.dash", _dashBox);
+
+            _radius = StyleSlider(0, 40, 80, "editor.radius", SetRadius);
+            _radiusGroup = Group("editor.radius", _radius.Slider, _radius.Value);
+
+            _strength = StyleSlider(4, 60, 120, "editor.strength", SetStrength);
+            _strengthGroup = Group("editor.strength", _strength.Slider, _strength.Value);
+
+            _shadowChip = Chip("editor.shadow", () => SetShadow(_shadowChip.IsChecked == true));
+            _shadowGroup = Bare(_shadowChip);
+            _bothChip = Chip("editor.bothEnds", () => SetBothEnds(_bothChip.IsChecked == true));
+            _bothGroup = Bare(_bothChip);
+            _outlineChip = Chip("editor.outline", () => SetOutline(_outlineChip.IsChecked == true));
+            _outlineGroup = Bare(_outlineChip);
 
             var sizes = new[] { 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 64, 72, 96 }
                 .Select(v => v.ToString(CultureInfo.InvariantCulture)).Select(v => (v, v));
@@ -204,7 +316,7 @@ namespace Novasnap.UI
             Ui.AutomationName(_fontBox, Loc.T("editor.font"));
             _fontGroup = Group("editor.font", _fontBox);
             // 文字の入力中に選び終えたら、入力欄に戻る
-            foreach (var box in new[] { _sizeBox, _fontBox }) box.DropDownClosed += (_, _) => FocusTextBox();
+            foreach (var box in new[] { _sizeBox, _fontBox, _dashBox }) box.DropDownClosed += (_, _) => FocusTextBox();
 
             _note = Ui.Text("", "Text2", 11.5);
             _note.TextWrapping = TextWrapping.Wrap;
@@ -214,13 +326,77 @@ namespace Novasnap.UI
             {
                 Sets = new[]
                 {
-                    new UIElement[] { _colorGroup, _widthGroup },
-                    new UIElement[] { _colorGroup, _sizeGroup, _fontGroup },
+                    new UIElement[] { _targetGroup, _colorGroup, _fillGroup, _widthGroup, _dashGroup, _radiusGroup, _shadowGroup },
+                    new UIElement[] { _colorGroup, _widthGroup, _dashGroup, _shadowGroup, _bothGroup },
+                    new UIElement[] { _targetGroup, _colorGroup, _fillGroup, _sizeGroup, _fontGroup, _shadowGroup, _outlineGroup },
+                    new UIElement[] { _strengthGroup },
                     new UIElement[] { _note },
                 },
             };
-            foreach (var e in new UIElement[] { _colorGroup, _widthGroup, _sizeGroup, _fontGroup, _note }) _styleRow.Children.Add(e);
+            foreach (var e in new UIElement[]
+            {
+                _targetGroup, _colorGroup, _fillGroup, _widthGroup, _dashGroup, _radiusGroup, _sizeGroup, _fontGroup, _strengthGroup,
+                _shadowGroup, _bothGroup, _outlineGroup, _note,
+            })
+                _styleRow.Children.Add(e);
             return _styleRow;
+        }
+
+        /// <summary>つまむたびに別の 1 回になるスライダーと、今の値</summary>
+        private (Slider, TextBlock) StyleSlider(int min, int max, double width, string labelKey, Action<double> set)
+        {
+            var value = Ui.Text("", "Text2", num: true);
+            value.Width = 26;
+            value.Margin = new Thickness(6, 0, 0, 0);
+            var slider = new Slider
+            {
+                Minimum = min, Maximum = max, Width = width, TickFrequency = 1, IsSnapToTickEnabled = true,
+                SmallChange = 1, LargeChange = 5, VerticalAlignment = VerticalAlignment.Center,
+            };
+            Ui.AutomationName(slider, Loc.T(labelKey));
+            slider.ValueChanged += (_, e) =>
+            {
+                value.Text = e.NewValue.ToString("0", CultureInfo.CurrentCulture);
+                if (!_showing) set(e.NewValue);
+            };
+            // 押し直したら、元に戻すのも別の 1 回
+            slider.PreviewMouseLeftButtonDown += (_, _) => _merged = null;
+            return (slider, value);
+        }
+
+        private static void Put((Slider Slider, TextBlock Value) pair, double value)
+        {
+            pair.Slider.Value = value;
+            // 値が同じだと ValueChanged が来ない（最初の 1 など）
+            pair.Value.Text = pair.Slider.Value.ToString("0", CultureInfo.CurrentCulture);
+        }
+
+        private ToggleButton Chip(string labelKey, Action click)
+        {
+            var b = new ToggleButton { Content = Loc.T(labelKey), Margin = new Thickness(0, 0, 4, 0), MinHeight = 24, Padding = new Thickness(8, 1, 8, 1) };
+            b.SetResourceReference(StyleProperty, "ChipToggle");
+            Ui.AutomationName(b, Loc.T(labelKey));
+            b.Click += (_, _) =>
+            {
+                click();
+                _box?.Focus();
+            };
+            return b;
+        }
+
+        /// <summary>見出しの無いまとまり</summary>
+        private static FrameworkElement Bare(params UIElement[] items)
+        {
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 10, 4) };
+            foreach (var item in items) sp.Children.Add(item);
+            return sp;
+        }
+
+        private void SetFillTarget(bool fill)
+        {
+            _fillTarget = fill;
+            _merged = null;
+            SyncStyles();
         }
 
         private static FrameworkElement Group(string labelKey, params UIElement[] items)
@@ -245,6 +421,7 @@ namespace Novasnap.UI
             var hex = ColorPicker.Hex(color);
             var b = Ui.Btn("", style: "GhostButton", tip: hex, click: () =>
             {
+                SetDropping(false);
                 SetColor(color);
                 _box?.Focus();
             });
@@ -322,8 +499,15 @@ namespace Novasnap.UI
             _picked = false;
             _merged = null;
             _picker.ShowRecent(App.Settings.EditorRecentColors.Select(c => Ui.ParseColor(c, Palette[0])));
-            _picker.Show(target.Color);
+            _picker.Show(Shown(target));
             _pickerPopup.IsOpen = true;
+        }
+
+        /// <summary>色の欄に出す色（塗りの方を変えている時は塗りの色。無ければ見本の色）</summary>
+        private Color Shown(Annot a)
+        {
+            var c = !_fillTarget || !HasFill(a.Kind) ? a.Color : a.Fill.A > 0 ? a.Fill : a.Kind == AnnotKind.Balloon ? Colors.White : a.Color;
+            return Color.FromRgb(c.R, c.G, c.B);
         }
 
         /// <summary>Popup は別の窓で撮れないので、見た目の確認では同じ部品を窓の中の同じ場所に置く</summary>
@@ -333,7 +517,7 @@ namespace Novasnap.UI
             var root = (Grid)Content;
             root.UpdateLayout();
             _picker.ShowRecent(App.Settings.EditorRecentColors.Select(c => Ui.ParseColor(c, Palette[0])));
-            _picker.Show(target.Color);
+            _picker.Show(Shown(target));
             var at = _moreButton.TranslatePoint(new Point(0, _moreButton.ActualHeight + 4), root);
             _pickerPopup.Child = null;
             _picker.HorizontalAlignment = HorizontalAlignment.Left;
@@ -345,16 +529,27 @@ namespace Novasnap.UI
 
         // ---- 対象の値を欄に出す ----
 
-        /// <summary>対象の分類の欄だけを出して、今の値を入れる</summary>
+        /// <summary>対象の種類の欄だけを出して、今の値を入れる</summary>
         private void SyncStyles()
         {
             var a = Target();
-            bool text = a is { Kind: AnnotKind.Text };
+            var kind = a?.Kind;
+            bool words = kind is AnnotKind.Text or AnnotKind.Balloon;
+            bool hasFill = a != null && HasFill(a.Kind);
+            bool line = kind is AnnotKind.Line or AnnotKind.Arrow or AnnotKind.Frame or AnnotKind.Ellipse;
             _showing = true;
-            Present(_colorGroup, a != null);
-            Present(_widthGroup, a is { Kind: not (AnnotKind.Text or AnnotKind.Box) });
-            Present(_sizeGroup, text);
-            Present(_fontGroup, text);
+            Present(_targetGroup, hasFill);
+            Present(_colorGroup, a != null && kind is not (AnnotKind.Pixelate or AnnotKind.Blur or AnnotKind.Image));
+            Present(_fillGroup, hasFill && _fillTarget);
+            Present(_widthGroup, line || kind is AnnotKind.Pen or AnnotKind.Marker);
+            Present(_dashGroup, line || kind == AnnotKind.Pen);
+            Present(_radiusGroup, kind is AnnotKind.Frame or AnnotKind.Box);
+            Present(_sizeGroup, words || kind == AnnotKind.Step);
+            Present(_fontGroup, words);
+            Present(_strengthGroup, kind is AnnotKind.Pixelate or AnnotKind.Blur);
+            Present(_shadowGroup, a != null && kind is not (AnnotKind.Marker or AnnotKind.Pixelate or AnnotKind.Blur));
+            Present(_bothGroup, kind == AnnotKind.Arrow);
+            Present(_outlineGroup, kind == AnnotKind.Text);
             Present(_note, a == null);
             _styleRow.InvalidateArrange();
             if (a == null)
@@ -364,27 +559,33 @@ namespace Novasnap.UI
                 {
                     Tool.Eraser => Loc.T("editor.eraserHint"),
                     Tool.Crop => Loc.T("editor.cropDesc"),
+                    Tool.Wipe => Loc.T("editor.wipeHint"),
                     _ => Loc.T("editor.pickHint"),
                 };
             }
             else
             {
-                ShowColor(a.Color);
-                if (text)
-                {
-                    SelectFontSize(a.FontSize);
-                    _fontBox.SelectedItem = _fontBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == a.Font) ?? _fontBox.Items[0];
-                }
-                else if (a.Kind != AnnotKind.Box)
-                {
-                    _widthSlider.Value = a.Width;
-                    // 値が同じだと ValueChanged が来ない（最初の 1 など）
-                    _widthText.Text = _widthSlider.Value.ToString(CultureInfo.CurrentCulture);
-                }
+                bool text = words;
+                _lineChip.Content = Loc.T(text ? "editor.textColor" : "editor.line");
+                _fillChip.Content = Loc.T(text ? "editor.background" : "editor.fill");
+                _lineChip.IsChecked = !_fillTarget;
+                _fillChip.IsChecked = _fillTarget;
+                ShowColor(Shown(a));
+                Put(_width, a.Width);
+                Put(_radius, a.Radius);
+                Put(_strength, a.Strength);
+                Put(_alpha, Math.Round(a.Fill.A / 2.55));
+                _dashBox.SelectedIndex = (int)a.Dash;
+                _shadowChip.IsChecked = a.Shadow;
+                _bothChip.IsChecked = a.BothEnds;
+                _outlineChip.IsChecked = a.Outline;
+                if (words || kind == AnnotKind.Step) SelectFontSize(a.FontSize);
+                if (words) _fontBox.SelectedItem = _fontBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == a.Font) ?? _fontBox.Items[0];
             }
             _showing = false;
 
             var used = a != null ? CategoryOf(a.Kind) : CategoryOf(_tool);
+            if (_tool == Tool.Wipe && a == null) used = Category.Effect;
             foreach (var (category, frame) in _frames)
                 frame.SetResourceReference(Border.BorderBrushProperty, category == used ? "Accent" : "Line");
         }

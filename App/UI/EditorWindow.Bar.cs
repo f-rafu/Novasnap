@@ -26,11 +26,16 @@ namespace Novasnap.UI
             (Tool.Ellipse, Glyphs.Ellipse, Key.O, "tool.ellipse"),
             (Tool.Box, Glyphs.Box, Key.B, "tool.box"),
             (Tool.Text, Glyphs.Text, Key.T, "tool.text"),
+            (Tool.Balloon, Glyphs.Balloon, Key.S, "tool.balloon"),
+            (Tool.Step, Glyphs.Step, Key.N, "tool.step"),
+            (Tool.Pixelate, Glyphs.Pixelate, Key.M, "tool.mosaic"),
+            (Tool.Blur, Glyphs.Blur, Key.U, "tool.blur"),
+            (Tool.Wipe, Glyphs.Wipe, Key.W, "tool.wipe"),
             (Tool.Crop, Glyphs.Crop, Key.C, "tool.crop"),
         };
 
         private readonly Dictionary<Tool, ToggleButton> _toolButtons = new();
-        /// <summary>ペン・図形・テキストの枠（使っている分類は縁の色が変わる）</summary>
+        /// <summary>ペン・図形・テキスト・隠すの枠（使っている分類は縁の色が変わる）</summary>
         private readonly Dictionary<Category, Border> _frames = new();
         private readonly DispatcherTimer _messageTimer = new() { Interval = TimeSpan.FromSeconds(4) };
 
@@ -44,27 +49,31 @@ namespace Novasnap.UI
             tools.Children.Add(Cluster(ToolButton(Tool.Select), ToolButton(Tool.Crop), Divider()));
             tools.Children.Add(ToolGroup(Category.Pen, Loc.T("group.pen"), Tool.Pen, Tool.Marker, Tool.Eraser));
             tools.Children.Add(ToolGroup(Category.Shape, Loc.T("group.shape"), Tool.Line, Tool.Arrow, Tool.Frame, Tool.Ellipse, Tool.Box));
-            // テキストの枠の後ろの区切り線（枠の外のボタンと同じ高さに）
+            tools.Children.Add(ToolGroup(Category.Text, Loc.T("group.text"), Tool.Text, Tool.Balloon, Tool.Step));
+            // 最後の枠の後ろの区切り線（枠の外のボタンと同じ高さに）
             var line = Divider();
             line.VerticalAlignment = VerticalAlignment.Bottom;
             line.Margin = new Thickness(0, 0, 7, 12);
-            var text = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
-            text.Children.Add(ToolGroup(Category.Text, Loc.T("group.text"), Tool.Text));
-            text.Children.Add(line);
-            tools.Children.Add(text);
+            var hide = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
+            hide.Children.Add(ToolGroup(Category.Effect, Loc.T("group.effect"), Tool.Pixelate, Tool.Blur, Tool.Wipe));
+            hide.Children.Add(line);
+            tools.Children.Add(hide);
 
             _undoButton = ActionButton(Glyphs.Undo, "editor.undo", "Ctrl+Z", Undo);
             _redoButton = ActionButton(Glyphs.Redo, "editor.redo", "Ctrl+Y", Redo);
             _deleteButton = ActionButton(Glyphs.Trash, "editor.delete", "Delete", DeleteSelected);
             tools.Children.Add(Cluster(_undoButton, _redoButton, _deleteButton, Divider()));
 
+            Button picture = null!, command = null!;
+            picture = ActionButton(Glyphs.Picture, "editor.image", null, () => ShowMenu(picture, ImageMenu()));
+            command = ActionButton(Glyphs.Command, "editor.commands", null, () => ShowMenu(command, CommandMenu()));
             _ocrButton = ActionButton(Glyphs.Ocr, "editor.ocr", null, () => _ = ReadTextAsync());
             var copy = ActionButton(Glyphs.Copy, "editor.copy", "Ctrl+C", () => _ = CopyAsync());
             var save = Ui.Btn("", style: "AccentButton", tip: $"{Loc.T("editor.save")} (Ctrl+S)", click: () => Save());
             Glyphs.Put(save, Glyphs.Save, Loc.T("editor.save"));
             Ui.AutomationName(save, Loc.T("editor.save"));
             save.Height = 30;
-            tools.Children.Add(Cluster(_ocrButton, copy, save));
+            tools.Children.Add(Cluster(picture, command, _ocrButton, copy, save));
 
             var panel = new StackPanel { Margin = new Thickness(10, 8, 10, 4) };
             panel.Children.Add(tools);
@@ -185,7 +194,7 @@ namespace Novasnap.UI
 
         private void ShowHint()
         {
-            _hint.Text = Loc.T(_box != null ? "editor.textHint" : _tool == Tool.Crop ? "editor.cropHint" : "editor.hint");
+            _hint.Text = Loc.T(_dropping ? "editor.dropperHint" : _box != null ? "editor.textHint" : _tool == Tool.Crop ? "editor.cropHint" : "editor.hint");
             _hint.ToolTip = _hint.Text;
         }
 

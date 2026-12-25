@@ -95,6 +95,11 @@ namespace Novasnap.UI
             var note = Ui.Note(Loc.T("general.langNote"));
             var open = Ui.Btn(Loc.T("general.openLangDir"), Ui.IcFolder, click: () => Shell.OpenFolder(Storage.LangDir));
             Group(Loc.T("general.language"), Fld(Loc.T("general.language"), language), note, Buttons(open));
+
+            var credit = Wrapped(Loc.T("about.sharex"));
+            credit.Margin = new Thickness(0, 0, 0, 10);
+            Group(Loc.T("about.group"), credit,
+                Buttons(Ui.Btn(Loc.T("about.open"), click: () => Shell.OpenSite("https://getsharex.com/"))));
         }
 
         /// <summary>言語を変えて組み直した後、言語の欄に戻る</summary>
@@ -124,20 +129,10 @@ namespace Novasnap.UI
         private void BuildKeys()
         {
             var warnings = new Dictionary<string, TextBlock>();
-            void Check()
-            {
-                foreach (var (action, warning) in warnings)
-                {
-                    var same = HotkeyActions.All.Where(o => o != action && SameKeys(S.Of(o).Keys, S.Of(action).Keys))
-                        .Select(o => Loc.T("keys.duplicate", Loc.T("keys." + o))).ToList();
-                    warning.Text = string.Join(Environment.NewLine, same);
-                    warning.Visibility = same.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-                }
-            }
-
             var kids = new List<UIElement>();
-            foreach (var action in HotkeyActions.All) kids.Add(KeyRow(action, warnings, Check));
-            Check();
+            foreach (var action in HotkeyActions.All)
+                kids.Add(KeyRow(S.Of(action), Loc.T("keys." + action), action, warnings, () => CheckKeys(warnings)));
+            CheckKeys(warnings);
             kids.Add(Ui.Note(Loc.T("keys.swallowNote")));
             kids.Add(Ui.Note(Loc.T("keys.adminNote")));
             if (!_snapshot && !HotkeyHook.Running) kids.Add(Warning(Loc.T("keys.hookFailed")));
@@ -147,11 +142,26 @@ namespace Novasnap.UI
         private static bool SameKeys(string a, string b) =>
             KeySpec.TryParse(a, out var m1, out var v1) && KeySpec.TryParse(b, out var m2, out var v2) && m1 == m2 && v1 == v2;
 
-        private static Grid KeyRow(string action, Dictionary<string, TextBlock> warnings, Action check)
-        {
-            var hotkey = S.Of(action);
-            var title = Loc.T("keys." + action);
+        /// <summary>割り当てのあるキー（撮影の動作と、コマンド）</summary>
+        private static IEnumerable<(string Action, string Label, string Keys)> Bindings() =>
+            HotkeyActions.All.Select(a => (a, Loc.T("keys." + a), S.Of(a).Keys))
+                .Concat(S.Commands.Select(c => (ToastActions.Command(c.Id), CommandRunner.NameOf(c), c.Hotkey.Keys)));
 
+        /// <summary>同じキーがある欄に、相手の名前を出す</summary>
+        private static void CheckKeys(Dictionary<string, TextBlock> warnings)
+        {
+            var all = Bindings().ToList();
+            foreach (var (action, warning) in warnings)
+            {
+                var mine = all.FirstOrDefault(b => b.Action == action).Keys ?? "";
+                var same = all.Where(o => o.Action != action && SameKeys(o.Keys, mine)).Select(o => Loc.T("keys.duplicate", o.Label)).ToList();
+                warning.Text = string.Join(Environment.NewLine, same);
+                warning.Visibility = same.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        private static Grid KeyRow(Hotkey hotkey, string title, string action, Dictionary<string, TextBlock> warnings, Action check)
+        {
             Button clear = null!;
             KeyBox box = null!;
             void Set(string keys)
@@ -204,7 +214,6 @@ namespace Novasnap.UI
             Group(Loc.T("capture.how"),
                 Fld(Loc.T("capture.defaultMode"), modes),
                 Sw(Loc.T("capture.remember"), S.RememberMode, v => { S.RememberMode = v; Touch(); }),
-                Sw(Loc.T("capture.clipboard"), S.CopyToClipboard, v => { S.CopyToClipboard = v; Touch(); }),
                 Sw(Loc.T("capture.snap"), S.SnapRect, v => { S.SnapRect = v; Touch(); }, Loc.T("capture.snapNote")),
                 Fld(Loc.T("capture.fullScope"), scope));
 
@@ -212,7 +221,8 @@ namespace Novasnap.UI
                 .Select(p => (Loc.T("pos." + p), S.BarPosition == p, (Action)(() => { S.BarPosition = p; Touch(); }))).ToArray());
             Group(Loc.T("panel.group"),
                 Fld(Loc.T("panel.position"), position),
-                Fld(Loc.T("panel.modes"), ModeList(), top: true),
+                Fld(Loc.T("panel.modes"), OrderList(Modes.All.Select(m => (m, Loc.T("mode." + m))).ToList(),
+                    () => S.BarModes, list => S.BarModes = list, 1, Loc.T("panel.modesNote")), top: true),
                 Sw(Loc.T("panel.labels"), S.BarLabels, v => { S.BarLabels = v; Touch(); }),
                 Sw(Loc.T("panel.pin"), S.BarPin, v => { S.BarPin = v; Touch(); }),
                 Sw(Loc.T("panel.guides"), S.ShowGuides, v => { S.ShowGuides = v; Touch(); }),
@@ -242,52 +252,55 @@ namespace Novasnap.UI
             return t;
         }
 
-        /// <summary>パネルに出す撮り方の一覧。出すものが BarModes の順で先に、出さないものは下に並ぶ</summary>
-        private StackPanel ModeList()
+        /// <summary>
+        /// 出し入れと並べ替えの一覧（撮り方・通知のボタン）。出すものが get の順で先に、出さないものは下に並ぶ。
+        /// min は残さないといけない数
+        /// </summary>
+        private static StackPanel OrderList(IReadOnlyList<(string Id, string Label)> all, Func<List<string>> get, Action<List<string>> set, int min, string help)
         {
             var box = new StackPanel();
             var rows = new StackPanel();
             box.Children.Add(rows);
-            var note = Ui.Note(Loc.T("panel.modesNote"));
-            box.Children.Add(note);
+            box.Children.Add(Ui.Note(help));
 
-            // focus: 組み直した後に戻る撮り方。part: 0 = スイッチ / -1 = 上へ / 1 = 下へ
+            // focus: 組み直した後に戻る項目。part: 0 = スイッチ / -1 = 上へ / 1 = 下へ
             void Fill(string? focus = null, int part = 0)
             {
                 rows.Children.Clear();
-                var shown = S.BarModes;
-                foreach (var mode in shown.Concat(Modes.All.Except(shown)).ToList())
+                var shown = get();
+                foreach (var id in shown.Concat(all.Select(a => a.Id).Except(shown)).ToList())
                 {
-                    int i = shown.IndexOf(mode);
-                    var name = Loc.T("mode." + mode);
+                    int i = shown.IndexOf(id);
+                    var name = all.FirstOrDefault(a => a.Id == id).Label;
+                    if (name == null) continue;
 
                     CheckBox sw = null!;
                     sw = Ui.Switch(name, i >= 0, on =>
                     {
-                        var list = S.BarModes.ToList();
-                        if (on == list.Contains(mode)) return;
-                        if (!on && list.Count == 1)
+                        var list = get().ToList();
+                        if (on == list.Contains(id)) return;
+                        if (!on && list.Count <= min)
                         {
-                            sw.IsChecked = true;   // 最後の 1 つは切れない
+                            sw.IsChecked = true;   // これ以上は減らせない
                             Ui.Shake(sw);
                             return;
                         }
-                        if (on) list.Add(mode); else list.Remove(mode);
-                        S.BarModes = list;
+                        if (on) list.Add(id); else list.Remove(id);
+                        set(list);
                         Touch();
-                        Dispatcher.BeginInvoke(() => Fill(mode, 0));
+                        Dispatcher.CurrentDispatcher.BeginInvoke(new Action(() => Fill(id, 0)));
                     });
                     sw.HorizontalAlignment = HorizontalAlignment.Left;
 
                     void Move(int d)
                     {
-                        var list = S.BarModes.ToList();
-                        int from = list.IndexOf(mode), to = from + d;
+                        var list = get().ToList();
+                        int from = list.IndexOf(id), to = from + d;
                         if (from < 0 || to < 0 || to >= list.Count) return;
                         (list[from], list[to]) = (list[to], list[from]);
-                        S.BarModes = list;
+                        set(list);
                         Touch();
-                        Dispatcher.BeginInvoke(() => Fill(mode, d));
+                        Dispatcher.CurrentDispatcher.BeginInvoke(new Action(() => Fill(id, d)));
                     }
                     var up = Ui.IconBtn(Ui.IcUp, Loc.T("common.up"), () => Move(-1));
                     var down = Ui.IconBtn(Ui.IcDown, Loc.T("common.down"), () => Move(1));
@@ -296,7 +309,7 @@ namespace Novasnap.UI
                     Ui.AutomationName(up, name + ": " + Loc.T("common.up"));
                     Ui.AutomationName(down, name + ": " + Loc.T("common.down"));
 
-                    var g = new Grid { Margin = new Thickness(0, 0, 0, 4), Width = 260, HorizontalAlignment = HorizontalAlignment.Left };
+                    var g = new Grid { Margin = new Thickness(0, 0, 0, 4), Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -307,7 +320,7 @@ namespace Novasnap.UI
                     g.Children.Add(down);
                     rows.Children.Add(g);
 
-                    if (mode != focus) continue;
+                    if (id != focus) continue;
                     // 端まで動かして矢印が押せなくなったら、反対の矢印へ
                     Control target = part switch
                     {
@@ -315,7 +328,7 @@ namespace Novasnap.UI
                         > 0 => down.IsEnabled ? down : up,
                         _ => sw,
                     };
-                    Dispatcher.BeginInvoke(DispatcherPriority.Input, () => Keyboard.Focus(target));
+                    Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => Keyboard.Focus(target)));
                 }
             }
             Fill();

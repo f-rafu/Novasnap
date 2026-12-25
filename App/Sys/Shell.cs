@@ -24,6 +24,13 @@ namespace Novasnap.Sys
 
         public static void OpenSaveFolder() => OpenFolder(SavePaths.Root(App.Settings));
 
+        /// <summary>既定のブラウザーで開く</summary>
+        public static void OpenSite(string url)
+        {
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch (Exception e) when (e is Win32Exception or FileNotFoundException) { App.Log(e); }
+        }
+
         private static void Run(string args)
         {
             try { Process.Start(new ProcessStartInfo("explorer.exe", args) { UseShellExecute = false }); }

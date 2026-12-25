@@ -152,7 +152,9 @@ public sealed class LocTests : IDisposable
     [InlineData("mode", "rect window full free")]
     [InlineData("guide", "rect window full free")]
     [InlineData("pos", "top bottom left right tl tr bl br")]
-    [InlineData("tab", "general keys capture save toast pin look")]
+    [InlineData("tab", "general keys capture save command toast pin look")]
+    [InlineData("action", "close folder edit open copy copypath pin ocr delete none")]
+    [InlineData("dash", "solid dash dot")]
     [InlineData("sound", "default custom none")]
     [InlineData("save.token", "date time year month day hour minute second app")]
     public void BuiltKeysExist(string prefix, string names)
