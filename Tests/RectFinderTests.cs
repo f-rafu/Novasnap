@@ -319,6 +319,68 @@ public sealed class RectFinderTests
     }
 
     [Fact]
+    public void RoundButton()
+    {
+        var p = new Picture(400, 300, 0x101010);
+        p.Round(R(100, 100, 64, 64), 32, 0xE0E0E0);
+        Near(R(100, 100, 64, 64), Assert.Single(At(p.Finder(), 132, 132)), 2);
+    }
+
+    /// <summary>筆で塗ったような、まっすぐな辺が無いボタン。中の文字の上でもボタンが出る</summary>
+    [Fact]
+    public void RaggedButton()
+    {
+        var p = new Picture(600, 400, 0x000000);
+        var random = new Random(3);
+        for (int x = 100; x < 340; x += 6)
+        {
+            int top = 100 + random.Next(12), bottom = 160 - random.Next(12);
+            p.Fill(R(x, top, 6, bottom - top), 0xDCDCDC);
+        }
+        p.Fill(R(190, 115, 8, 30), 0x000000);   // 文字の画
+        var finder = p.Finder();
+        foreach (var x in new[] { 130, 193 }) Near(R(100, 100, 240, 60), Assert.Single(At(finder, x, 130)), 6);
+    }
+
+    /// <summary>ゲームの画面のような、虫食いで所々切れた白い枠</summary>
+    [Fact]
+    public void DamagedFrame()
+    {
+        var p = new Picture(500, 400, 0x000000);
+        p.Frame(R(100, 80, 136, 136), 0xD8D8D8);
+        p.Frame(R(101, 81, 134, 134), 0xD8D8D8);
+        p.Fill(R(230, 120, 8, 60), 0x000000);                                            // 右の辺の大きな欠け
+        foreach (var x in new[] { 130, 180 }) p.Fill(R(x, 80, 5, 1), 0x000000);          // 虫食い
+        p.Round(R(125, 110, 80, 70), 35, 0xD8D8D8);                                      // 中のアイコン
+        var finder = p.Finder();
+        foreach (var (x, y) in new[] { (110, 100), (165, 145) }) Near(R(100, 80, 136, 136), At(finder, x, y)[0], 2);
+    }
+
+    /// <summary>がたついた黒い縁に囲まれた絵</summary>
+    [Fact]
+    public void PictureInRaggedBorder()
+    {
+        var p = new Picture(600, 500, 0x000000);
+        var random = new Random(5);
+        for (int y = 100; y < 340; y += 4)
+            for (int x = 100; x < 400; x += 4)
+                p.Fill(R(x, y, 4, 4), 0x404040 + random.Next(0x60) * 0x010101);
+        for (int x = 100; x < 400; x += 9) p.Fill(R(x, 100, 9, random.Next(5)), 0x000000);
+        for (int y = 100; y < 340; y += 9) p.Fill(R(100, y, random.Next(5), 9), 0x000000);
+        Near(R(100, 100, 300, 240), At(p.Finder(), 250, 220)[^1], 5);
+    }
+
+    /// <summary>写真の中の色の切れ端（まわりが 1 色でない丸い形）は出さない</summary>
+    [Fact]
+    public void ShapeInsidePhotoIsIgnored()
+    {
+        var p = new Picture(400, 300, 0);
+        p.Random(2, 0, 256, false);
+        p.Round(R(150, 100, 60, 60), 30, 0xE03030);
+        Assert.Empty(At(p.Finder(), 180, 130));
+    }
+
+    [Fact]
     public void SnapToNearbySides()
     {
         var p = new Picture(600, 400, 0x203040);

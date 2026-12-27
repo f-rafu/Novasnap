@@ -10,10 +10,10 @@ namespace Novasnap
 {
     /// <summary>
     /// 画面の画像から四角（窓・欄・ボタン・表のマス）を見つける。
-    /// <see cref="From"/> で辺（まっすぐな色の境目）を拾っておき、<see cref="RectsAt"/> で点を囲む四角を組む。
+    /// <see cref="From"/> で辺（まっすぐな色の境目）と色の塊（RectFinder.Blobs.cs）を拾っておき、<see cref="RectsAt"/> で点を囲む四角を組む。
     /// 座標は画像の画素。辺の位置は画素の境目（Left は中の最初の画素、Right は中の最後の画素 + 1）
     /// </summary>
-    public sealed class RectFinder
+    public sealed partial class RectFinder
     {
         /// <summary>これより小さい四角は出さない</summary>
         public const int MinSize = 16;
@@ -131,19 +131,21 @@ namespace Novasnap
 
         private readonly Lines _v, _h;
         private readonly Rectangle[] _screens;
+        private readonly Blob[] _blobs;
 
         public int Width { get; }
         public int Height { get; }
         /// <summary>拾った線の本数（計測の確認用）</summary>
         public int LineCount => _v.At.Length + _h.At.Length;
 
-        private RectFinder(int width, int height, Lines v, Lines h, Rectangle[] screens)
+        private RectFinder(int width, int height, Lines v, Lines h, Rectangle[] screens, Blob[] blobs)
         {
             Width = width;
             Height = height;
             _v = v;
             _h = h;
             _screens = screens;
+            _blobs = blobs;
         }
 
         // =====================================================================
@@ -209,7 +211,7 @@ namespace Novasnap
             }
             v.Finish();
             h.Finish();
-            return new RectFinder(width, height, v, h, list);
+            return new RectFinder(width, height, v, h, list, Blobs(bgra, dx, dy, width, height));
         }
 
         /// <summary>B・G・R のどれかが Step 以上違うか（透明度は見ない）</summary>
@@ -271,7 +273,11 @@ namespace Novasnap
         public IReadOnlyList<Rectangle> RectsAt(int x, int y, Rectangle? window = null)
         {
             var found = new List<Rectangle>();
-            if (x >= 0 && y >= 0 && x < Width && y < Height) Search(x, y, found);
+            if (x >= 0 && y >= 0 && x < Width && y < Height)
+            {
+                Search(x, y, found);
+                AddBlobs(x, y, found);
+            }
             if (window is { } w)
             {
                 w.Intersect(new Rectangle(0, 0, Width, Height));
