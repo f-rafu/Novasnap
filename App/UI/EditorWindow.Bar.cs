@@ -24,7 +24,6 @@ namespace Novasnap.UI
             (Tool.Arrow, Glyphs.Arrow, Key.A, "tool.arrow"),
             (Tool.Frame, Glyphs.Frame, Key.R, "tool.rect"),
             (Tool.Ellipse, Glyphs.Ellipse, Key.O, "tool.ellipse"),
-            (Tool.Box, Glyphs.Box, Key.B, "tool.box"),
             (Tool.Text, Glyphs.Text, Key.T, "tool.text"),
             (Tool.Balloon, Glyphs.Balloon, Key.S, "tool.balloon"),
             (Tool.Step, Glyphs.Step, Key.N, "tool.step"),
@@ -48,7 +47,7 @@ namespace Novasnap.UI
             var tools = new WrapPanel();
             tools.Children.Add(Cluster(ToolButton(Tool.Select), ToolButton(Tool.Crop), Divider()));
             tools.Children.Add(ToolGroup(Category.Pen, Loc.T("group.pen"), Tool.Pen, Tool.Marker, Tool.Eraser));
-            tools.Children.Add(ToolGroup(Category.Shape, Loc.T("group.shape"), Tool.Line, Tool.Arrow, Tool.Frame, Tool.Ellipse, Tool.Box));
+            tools.Children.Add(ToolGroup(Category.Shape, Loc.T("group.shape"), Tool.Line, Tool.Arrow, Tool.Frame, Tool.Ellipse));
             tools.Children.Add(ToolGroup(Category.Text, Loc.T("group.text"), Tool.Text, Tool.Balloon, Tool.Step));
             // 最後の枠の後ろの区切り線（枠の外のボタンと同じ高さに）
             var line = Divider();

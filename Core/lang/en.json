@@ -6,8 +6,8 @@
   "common.reset": "Reset to default",
   "common.close": "Close",
 
-  "shell.edit": "Novasnap (Edit)",
-  "shell.pin": "Novasnap (Pin)",
+  "shell.edit": "Edit",
+  "shell.pin": "Pin",
 
   "tray.capture": "Capture",
   "tray.full": "Capture full screen",
@@ -99,7 +99,6 @@
   "tool.arrow": "Arrow",
   "tool.rect": "Frame",
   "tool.ellipse": "Ellipse",
-  "tool.box": "Filled box",
   "tool.text": "Text",
   "tool.crop": "Crop",
   "tool.balloon": "Speech balloon",
@@ -147,6 +146,7 @@
   "editor.line": "Line",
   "editor.textColor": "Text",
   "editor.fill": "Fill",
+  "editor.solid": "Fill inside",
   "editor.background": "Background",
   "editor.noFill": "None",
   "editor.alpha": "Opacity",
@@ -198,7 +198,7 @@
   "general.langNote": "Put <language code>.json in the language folder to add a language or change wording.",
   "general.openLangDir": "Open language folder",
   "general.explorer": "File Explorer",
-  "general.imageMenu": "Add “Novasnap (Edit)” and “Novasnap (Pin)” to the right-click menu of images",
+  "general.imageMenu": "Add a “Novasnap” menu (Edit, Pin) to the right-click menu of images",
   "general.imageMenuNote": "In the new Windows 11 menu, they appear under “Show more options” (Edit is also under “Open with”).",
   "general.imageMenuFailed": "Could not register: {0}",
 
@@ -409,6 +409,7 @@
   "command.copied": "Copied the output of \"{0}\"",
 
   "about.group": "Credits",
-  "about.sharex": "The editor tools, after-capture tasks, commands and notification options take their ideas from ShareX (© ShareX Team, GPL-3.0). No ShareX code or artwork is used.",
-  "about.open": "Open the ShareX website"
+  "about.sharex": "With thanks to ShareX (© ShareX Team, GPL-3.0), which we used as a reference.",
+  "about.open": "Open the website",
+  "about.source": "Open the source (GitHub)"
 }

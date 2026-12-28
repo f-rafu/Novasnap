@@ -31,13 +31,14 @@ namespace Novasnap.UI
         private readonly List<(Color Color, Shapes.Ellipse Ring)> _swatches = new();
 
         private StyleRow _styleRow = null!;
-        private FrameworkElement _targetGroup = null!, _colorGroup = null!, _fillGroup = null!, _widthGroup = null!, _dashGroup = null!,
+        private FrameworkElement _solidGroup = null!, _targetGroup = null!, _colorGroup = null!, _fillGroup = null!, _widthGroup = null!, _dashGroup = null!,
             _radiusGroup = null!, _sizeGroup = null!, _fontGroup = null!, _strengthGroup = null!, _shadowGroup = null!, _bothGroup = null!, _outlineGroup = null!;
         private TextBlock _note = null!;
         private TextBox _hexBox = null!;
         private (Slider Slider, TextBlock Value) _width, _alpha, _radius, _strength;
         private ComboBox _sizeBox = null!, _fontBox = null!, _dashBox = null!;
-        private ToggleButton _lineChip = null!, _fillChip = null!, _shadowChip = null!, _bothChip = null!, _outlineChip = null!, _dropper = null!;
+        private Button _noFill = null!;
+        private ToggleButton _solidChip = null!, _lineChip = null!, _fillChip = null!, _shadowChip = null!, _bothChip = null!, _outlineChip = null!, _dropper = null!;
         /// <summary>色の欄が、塗り（背景）の方を変える</summary>
         private bool _fillTarget;
         private Button _moreButton = null!;
@@ -58,7 +59,6 @@ namespace Novasnap.UI
             Tool.Arrow => AnnotKind.Arrow,
             Tool.Frame => AnnotKind.Frame,
             Tool.Ellipse => AnnotKind.Ellipse,
-            Tool.Box => AnnotKind.Box,
             Tool.Text => AnnotKind.Text,
             Tool.Balloon => AnnotKind.Balloon,
             Tool.Step => AnnotKind.Step,
@@ -80,6 +80,12 @@ namespace Novasnap.UI
             tool == Tool.Eraser ? Category.Pen : tool == Tool.Wipe ? Category.Effect : KindOf(tool) is { } kind ? CategoryOf(kind) : Category.None;
 
         private static bool HasFill(AnnotKind kind) => kind is AnnotKind.Frame or AnnotKind.Ellipse or AnnotKind.Text or AnnotKind.Balloon;
+
+        /// <summary>中を塗りつぶすかどうかを選べる図形</summary>
+        private static bool CanSolid(AnnotKind kind) => kind is AnnotKind.Frame or AnnotKind.Ellipse;
+
+        /// <summary>色の欄が塗りの方を変えるか（塗っていない図形は、線の色だけ）</summary>
+        private bool EditingFill(Annot a) => _fillTarget && HasFill(a.Kind) && (!CanSolid(a.Kind) || a.Fill.A > 0);
 
         /// <summary>その道具でこれから書くもの（覚えている値。点はまだ無い）。書かない道具は null</summary>
         private Annot? NewItem(Tool tool)
@@ -122,10 +128,10 @@ namespace Novasnap.UI
         private void SetColor(Color color, bool merge = false)
         {
             if (Target() is not { } target) return;
-            if (_fillTarget && HasFill(target.Kind))
+            if (EditingFill(target))
             {
-                // 透け具合はそのまま。塗りが無かった時は、図形は薄く・文字の背景ははっきり
-                byte alpha = target.Fill.A > 0 ? target.Fill.A : (byte)(target.Kind is AnnotKind.Frame or AnnotKind.Ellipse ? 0x66 : 0xFF);
+                // 透け具合はそのまま。塗りが無かった時（文字の背景）は、はっきり
+                byte alpha = target.Fill.A > 0 ? target.Fill.A : (byte)0xFF;
                 SetFill(Color.FromArgb(alpha, color.R, color.G, color.B), merge);
                 return;
             }
@@ -137,7 +143,22 @@ namespace Novasnap.UI
                 case Category.Shape: s.EditorShapeColor = value; break;
                 default: s.EditorTextColor = value; break;
             }
-            Restyle(a => a with { Color = color }, "color", merge);
+            // 線と同じ色で塗っている図形は、塗りも一緒に変える（塗りの色を別に選んだ図形はそのまま）
+            bool together = CanSolid(target.Kind) && target.Fill.A > 0 && SameRgb(target.Fill, target.Color);
+            var fill = Color.FromArgb(target.Fill.A, color.R, color.G, color.B);
+            if (together) s.EditorShapeFill = fill.ToString(CultureInfo.InvariantCulture);
+            Restyle(a => a with { Color = color, Fill = together ? fill : a.Fill }, "color", merge);
+        }
+
+        private static bool SameRgb(Color a, Color b) => a.R == b.R && a.G == b.G && a.B == b.B;
+
+        /// <summary>図形の中を塗りつぶす・塗らない。塗り始めは線の色</summary>
+        private void SetSolid(bool on)
+        {
+            if (Target() is not { } target || !CanSolid(target.Kind)) return;
+            _merged = null;
+            if (!on) _fillTarget = false;
+            SetFill(on ? Color.FromRgb(target.Color.R, target.Color.G, target.Color.B) : default);
         }
 
         private void SetFill(Color fill, bool merge = false)
@@ -272,19 +293,21 @@ namespace Novasnap.UI
             colors.Add(_dropper);
             _colorGroup = Group("editor.color", colors.ToArray());
 
+            _solidChip = Chip("editor.solid", () => SetSolid(_solidChip.IsChecked == true));
+            _solidGroup = Bare(_solidChip);
             _lineChip = Chip("editor.line", () => SetFillTarget(false));
             _fillChip = Chip("editor.fill", () => SetFillTarget(true));
             _targetGroup = Bare(_lineChip, _fillChip);
 
-            var none = Ui.Btn(Loc.T("editor.noFill"), style: "GhostButton", click: () => { SetFill(default); _box?.Focus(); });
-            none.Margin = new Thickness(0, 0, 6, 0);
+            _noFill = Ui.Btn(Loc.T("editor.noFill"), style: "GhostButton", click: () => { SetFill(default); _box?.Focus(); });
+            _noFill.Margin = new Thickness(0, 0, 6, 0);
             _alpha = StyleSlider(10, 100, 80, "editor.alpha", v =>
             {
                 if (Target() is not { } a || !HasFill(a.Kind)) return;
                 var c = a.Fill.A > 0 ? a.Fill : a.Color;
                 SetFill(Color.FromArgb((byte)Math.Round(v * 2.55), c.R, c.G, c.B), true);
             });
-            _fillGroup = Group("editor.alpha", none, _alpha.Slider, _alpha.Value);
+            _fillGroup = Group("editor.alpha", _noFill, _alpha.Slider, _alpha.Value);
 
             _width = StyleSlider(1, 30, 100, "editor.width", SetWidth);
             _widthGroup = Group("editor.width", _width.Slider, _width.Value);
@@ -326,7 +349,7 @@ namespace Novasnap.UI
             {
                 Sets = new[]
                 {
-                    new UIElement[] { _targetGroup, _colorGroup, _fillGroup, _widthGroup, _dashGroup, _radiusGroup, _shadowGroup },
+                    new UIElement[] { _solidGroup, _targetGroup, _colorGroup, _fillGroup, _widthGroup, _dashGroup, _radiusGroup, _shadowGroup },
                     new UIElement[] { _colorGroup, _widthGroup, _dashGroup, _shadowGroup, _bothGroup },
                     new UIElement[] { _targetGroup, _colorGroup, _fillGroup, _sizeGroup, _fontGroup, _shadowGroup, _outlineGroup },
                     new UIElement[] { _strengthGroup },
@@ -335,10 +358,12 @@ namespace Novasnap.UI
             };
             foreach (var e in new UIElement[]
             {
-                _targetGroup, _colorGroup, _fillGroup, _widthGroup, _dashGroup, _radiusGroup, _sizeGroup, _fontGroup, _strengthGroup,
+                _solidGroup, _targetGroup, _colorGroup, _fillGroup, _widthGroup, _dashGroup, _radiusGroup, _sizeGroup, _fontGroup, _strengthGroup,
                 _shadowGroup, _bothGroup, _outlineGroup, _note,
             })
                 _styleRow.Children.Add(e);
+            // 押し直したら、元に戻すのも別の 1 回（スライダーが値を移すより先に、段の側で受ける）
+            _styleRow.PreviewMouseLeftButtonDown += (_, _) => _merged = null;
             return _styleRow;
         }
 
@@ -359,8 +384,6 @@ namespace Novasnap.UI
                 value.Text = e.NewValue.ToString("0", CultureInfo.CurrentCulture);
                 if (!_showing) set(e.NewValue);
             };
-            // 押し直したら、元に戻すのも別の 1 回
-            slider.PreviewMouseLeftButtonDown += (_, _) => _merged = null;
             return (slider, value);
         }
 
@@ -506,7 +529,7 @@ namespace Novasnap.UI
         /// <summary>色の欄に出す色（塗りの方を変えている時は塗りの色。無ければ見本の色）</summary>
         private Color Shown(Annot a)
         {
-            var c = !_fillTarget || !HasFill(a.Kind) ? a.Color : a.Fill.A > 0 ? a.Fill : a.Kind == AnnotKind.Balloon ? Colors.White : a.Color;
+            var c = !EditingFill(a) ? a.Color : a.Fill.A > 0 ? a.Fill : a.Kind == AnnotKind.Balloon ? Colors.White : a.Color;
             return Color.FromRgb(c.R, c.G, c.B);
         }
 
@@ -535,12 +558,15 @@ namespace Novasnap.UI
             var a = Target();
             var kind = a?.Kind;
             bool words = kind is AnnotKind.Text or AnnotKind.Balloon;
-            bool hasFill = a != null && HasFill(a.Kind);
+            bool solid = a != null && CanSolid(a.Kind);
+            // 塗っていない図形には、塗りの色の切り替えを出さない
+            bool hasFill = a != null && HasFill(a.Kind) && (!solid || a.Fill.A > 0);
             bool line = kind is AnnotKind.Line or AnnotKind.Arrow or AnnotKind.Frame or AnnotKind.Ellipse;
             _showing = true;
+            Present(_solidGroup, solid);
             Present(_targetGroup, hasFill);
             Present(_colorGroup, a != null && kind is not (AnnotKind.Pixelate or AnnotKind.Blur or AnnotKind.Image));
-            Present(_fillGroup, hasFill && _fillTarget);
+            Present(_fillGroup, a != null && EditingFill(a));
             Present(_widthGroup, line || kind is AnnotKind.Pen or AnnotKind.Marker);
             Present(_dashGroup, line || kind == AnnotKind.Pen);
             Present(_radiusGroup, kind is AnnotKind.Frame or AnnotKind.Box);
@@ -568,8 +594,10 @@ namespace Novasnap.UI
                 bool text = words;
                 _lineChip.Content = Loc.T(text ? "editor.textColor" : "editor.line");
                 _fillChip.Content = Loc.T(text ? "editor.background" : "editor.fill");
-                _lineChip.IsChecked = !_fillTarget;
-                _fillChip.IsChecked = _fillTarget;
+                _solidChip.IsChecked = a.Fill.A > 0;
+                _noFill.Visibility = solid ? Visibility.Collapsed : Visibility.Visible;
+                _lineChip.IsChecked = !EditingFill(a);
+                _fillChip.IsChecked = EditingFill(a);
                 ShowColor(Shown(a));
                 Put(_width, a.Width);
                 Put(_radius, a.Radius);

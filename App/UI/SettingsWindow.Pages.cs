@@ -96,10 +96,12 @@ namespace Novasnap.UI
             var open = Ui.Btn(Loc.T("general.openLangDir"), Ui.IcFolder, click: () => Shell.OpenFolder(Storage.LangDir));
             Group(Loc.T("general.language"), Fld(Loc.T("general.language"), language), note, Buttons(open));
 
-            var credit = Wrapped(Loc.T("about.sharex"));
+            const string site = "https://getsharex.com/", source = "https://github.com/ShareX/ShareX";
+            var credit = Wrapped($"{Loc.T("about.sharex")}\n{site}\n{source}");
             credit.Margin = new Thickness(0, 0, 0, 10);
             Group(Loc.T("about.group"), credit,
-                Buttons(Ui.Btn(Loc.T("about.open"), click: () => Shell.OpenSite("https://getsharex.com/"))));
+                Buttons(Ui.Btn(Loc.T("about.open"), click: () => Shell.OpenSite(site)),
+                    Ui.Btn(Loc.T("about.source"), click: () => Shell.OpenSite(source))));
         }
 
         /// <summary>言語を変えて組み直した後、言語の欄に戻る</summary>

@@ -6,8 +6,8 @@
   "common.reset": "還原預設值",
   "common.close": "關閉",
 
-  "shell.edit": "Novasnap（編輯）",
-  "shell.pin": "Novasnap（參考圖）",
+  "shell.edit": "編輯",
+  "shell.pin": "參考顯示",
 
   "tray.capture": "擷取",
   "tray.full": "擷取全螢幕",
@@ -99,7 +99,6 @@
   "tool.arrow": "箭頭",
   "tool.rect": "外框",
   "tool.ellipse": "橢圓框",
-  "tool.box": "實心方塊",
   "tool.text": "文字",
   "tool.crop": "裁剪",
   "tool.balloon": "對話框",
@@ -147,6 +146,7 @@
   "editor.line": "線條",
   "editor.textColor": "文字",
   "editor.fill": "填滿",
+  "editor.solid": "填滿內部",
   "editor.background": "背景",
   "editor.noFill": "無",
   "editor.alpha": "濃度",
@@ -198,7 +198,7 @@
   "general.langNote": "在語言資料夾放入 <語言代碼>.json，即可新增語言或修改文字。",
   "general.openLangDir": "開啟語言資料夾",
   "general.explorer": "檔案總管",
-  "general.imageMenu": "在圖片的右鍵選單中顯示「Novasnap（編輯）」和「Novasnap（參考圖）」",
+  "general.imageMenu": "在圖片的右鍵選單中顯示「Novasnap」（編輯、參考顯示）",
   "general.imageMenuNote": "在 Windows 11 的新選單中，它們位於「顯示其他選項」裡（編輯也在「開啟檔案」裡）。",
   "general.imageMenuFailed": "無法註冊：{0}",
 
@@ -409,6 +409,7 @@
   "command.copied": "已複製指令「{0}」的輸出",
 
   "about.group": "致謝",
-  "about.sharex": "編輯工具、擷取後動作、指令與通知自訂的想法參考了 ShareX（© ShareX Team，GPL-3.0）。未使用 ShareX 的程式碼或圖像。",
-  "about.open": "開啟 ShareX 網站"
+  "about.sharex": "本軟體參考了 ShareX（© ShareX Team，GPL-3.0），在此致謝。",
+  "about.open": "開啟官方網站",
+  "about.source": "開啟原始碼（GitHub）"
 }

@@ -18,7 +18,7 @@ namespace Novasnap.UI
     /// </summary>
     public sealed partial class EditorWindow : Window
     {
-        private enum Tool { Select, Pen, Marker, Eraser, Line, Arrow, Frame, Ellipse, Box, Text, Balloon, Step, Pixelate, Blur, Wipe, Crop }
+        private enum Tool { Select, Pen, Marker, Eraser, Line, Arrow, Frame, Ellipse, Text, Balloon, Step, Pixelate, Blur, Wipe, Crop }
 
         /// <summary>画像と書き込みの一式。書き換えずに作り直して、元に戻す時はそのまま取り出す</summary>
         private sealed record State(BitmapSource Image, ImmutableList<Annot> Items);

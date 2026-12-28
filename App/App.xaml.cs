@@ -86,7 +86,7 @@ namespace Novasnap
         }
 
         /// <summary>
-        /// --edit / --pin（画像の右クリックの「Novasnap（編集）」「Novasnap（参考画像）」）。常駐がいればパスを渡して終わり、
+        /// --edit / --pin（画像の右クリックの「Novasnap」→「編集」「参考表示」）。常駐がいればパスを渡して終わり、
         /// いなければ編集画面・参考表示の窓だけを開く（通知領域・キーの監視なし。窓が全部閉じたら終わる）
         /// </summary>
         private void OpenFromShell(string path, bool pin)

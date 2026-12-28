@@ -49,7 +49,7 @@ namespace Novasnap.Model
         public string Language { get; set; } = "auto";
         /// <summary>設定画面を閉じても通知領域に残る</summary>
         public bool CloseToTray { get; set; } = true;
-        /// <summary>画像の右クリックメニューに「Novasnap（編集）」を出す</summary>
+        /// <summary>画像の右クリックメニューに「Novasnap」（編集・参考表示）を出す</summary>
         public bool ImageMenu { get; set; } = true;
 
         // ---- ショートカット ----

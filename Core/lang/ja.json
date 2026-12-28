@@ -6,8 +6,8 @@
   "common.reset": "既定に戻す",
   "common.close": "閉じる",
 
-  "shell.edit": "Novasnap（編集）",
-  "shell.pin": "Novasnap（参考画像）",
+  "shell.edit": "編集",
+  "shell.pin": "参考表示",
 
   "tray.capture": "撮影",
   "tray.full": "全画面を撮る",
@@ -99,7 +99,6 @@
   "tool.arrow": "矢印",
   "tool.rect": "枠線",
   "tool.ellipse": "丸枠",
-  "tool.box": "塗りつぶし",
   "tool.text": "テキスト",
   "tool.crop": "切り抜き",
   "tool.balloon": "吹き出し",
@@ -147,6 +146,7 @@
   "editor.line": "線",
   "editor.textColor": "文字",
   "editor.fill": "塗り",
+  "editor.solid": "塗りつぶし",
   "editor.background": "背景",
   "editor.noFill": "なし",
   "editor.alpha": "濃さ",
@@ -198,7 +198,7 @@
   "general.langNote": "言語フォルダに <言語コード>.json を置くと、言語を足せる・文字を直せる。",
   "general.openLangDir": "言語フォルダを開く",
   "general.explorer": "エクスプローラー",
-  "general.imageMenu": "画像の右クリックメニューに「Novasnap（編集）」「Novasnap（参考画像）」を出す",
+  "general.imageMenu": "画像の右クリックメニューに「Novasnap」（編集・参考表示）を出す",
   "general.imageMenuNote": "Windows 11 の新しいメニューでは「その他のオプションを確認」の中に出る（編集は「プログラムから開く」にも出る）。",
   "general.imageMenuFailed": "登録できなかった: {0}",
 
@@ -409,6 +409,7 @@
   "command.copied": "コマンド「{0}」の出力をコピーした",
 
   "about.group": "クレジット",
-  "about.sharex": "編集の道具・撮った後の操作・コマンド・通知のカスタマイズは、ShareX（© ShareX Team、GPL-3.0）の考え方を参考にした。ShareX のコードや画像は使っていない。",
-  "about.open": "ShareX のサイトを開く"
+  "about.sharex": "ShareX（© ShareX Team、GPL-3.0）を参考にさせていただきました。",
+  "about.open": "公式サイトを開く",
+  "about.source": "ソースコード（GitHub）を開く"
 }

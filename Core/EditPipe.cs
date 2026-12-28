@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace Novasnap
 {
-    /// <summary>右クリックの「Novasnap（編集）」「Novasnap（参考画像）」で開くファイルのパスを、常駐している方へ渡す（名前付きパイプ）</summary>
+    /// <summary>右クリックの「Novasnap」→「編集」「参考表示」で開くファイルのパスを、常駐している方へ渡す（名前付きパイプ）</summary>
     public static class EditPipe
     {
         /// <summary>サインインしている画面ごとに分ける</summary>
