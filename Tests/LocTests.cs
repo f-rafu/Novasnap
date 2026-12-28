@@ -119,7 +119,7 @@ public sealed class LocTests : IDisposable
     {
         Loc.Load("ja", uiCulture: "ja-JP");
         Assert.Equal("no.such.key", Loc.T("no.such.key"));
-        Assert.Equal("「撮影」と同じキー", Loc.T("keys.duplicate", "撮影"));
+        Assert.Equal("「撮影」と同じキーです", Loc.T("keys.duplicate", "撮影"));
     }
 
     // ---- ソースで使っているキーが ja.json にあるか ----
