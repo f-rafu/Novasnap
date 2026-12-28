@@ -34,6 +34,7 @@
     <Compile Include="$(SdcDir)Model\AppSettings.cs" Link="Sdc\Model\AppSettings.cs" />
     <Compile Include="$(SdcDir)UI\Ui.cs" Link="Sdc\UI\Ui.cs" />
     <Compile Include="$(SdcDir)UI\ThemeManager.cs" Link="Sdc\UI\ThemeManager.cs" />
+    <Compile Include="$(SdcDir)UI\SliderDrag.cs" Link="Sdc\UI\SliderDrag.cs" />
     <Compile Include="$(SdcDir)UI\CopyHook.cs" Link="Sdc\UI\CopyHook.cs" />
     <Compile Include="$(SdcDir)UI\MonitorWindow.cs" Link="Sdc\UI\MonitorWindow.cs" />
     <Compile Include="$(AtDir)Sys\AutoStart.cs" Link="At\Sys\AutoStart.cs" />
