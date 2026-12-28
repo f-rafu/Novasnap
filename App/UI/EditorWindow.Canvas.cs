@@ -540,7 +540,7 @@ namespace Novasnap.UI
             return (text, _boxAnnot!, _boxIndex);
         }
 
-        private static void Add(ContextMenu menu, string key, string? gesture, Action act)
+        private static void Add(ItemsControl menu, string key, string? gesture, Action act)
         {
             var m = new MenuItem { Header = Loc.T(key), InputGestureText = gesture ?? "" };
             m.Click += (_, _) => act();

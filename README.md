@@ -80,6 +80,7 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 - 吹き出しは、指す先を押して、吹き出しを置く所まで引いてから打つ
 - モザイク・ぼかしは元の画像にかかる（線や文字はその上に出る）。保存した画像には、かけた後の画素だけが残る
 - 画像の操作: 画像の挿入・貼り付け、90° 回転、左右/上下の反転、大きさの変更、余白
+- 大きさの変更は、割合の一覧か「数値と形式を指定…」（幅・高さ・割合）。形式は なめらか（写真向け）/ くっきり（画素を混ぜない。ドット絵向け）/ 画素の間に隙間（幅と色を指定。透明・黒・白）。隙間を入れる時は、どの画素も同じ大きさになる長さに寄せる
 - 色の欄のスポイトで、画像の中の色を取れる
 - 文字の入力中に下の段を触っても確定しない。画像など、ほかの場所を押すと確定する
 - 色は見本か `#RRGGBB`。見本の後ろの虹の輪で、彩度×明度の四角・色相・最近使った色（8 つまで）のパネルが開く。四角は矢印（`Shift` で大きく）でも動く。`Esc` で閉じる
@@ -139,5 +140,5 @@ dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contain
 ```powershell
 $env:NOVASNAP_ROOT="$env:TEMP\ns_snap"; Novasnap.exe --snapshot out.png --view settings-general
 ```
-`--view` は `settings-<general|keys|capture|save|command|toast|pin|look>` / `overlay-<rect|window|full|free|snap|pin>` / `toast` / `toast-custom`（大きい画像・ボタン多め）/ `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `editor-shapes`（吹き出し・番号・モザイクなど）/ `pin` / `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）。
+`--view` は `settings-<general|keys|capture|save|command|toast|pin|look>` / `overlay-<rect|window|full|free|snap|pin>` / `toast` / `toast-custom`（大きい画像・ボタン多め）/ `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `editor-shapes`（吹き出し・番号・モザイクなど）/ `editor-resize`（大きさを指定する窓）/ `pin` / `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）。
 ほかに `--lang en` `--light` `--nav top` `--bar bottom` `--end`（設定画面を一番下まで送る） `--width 600`（窓の幅）。

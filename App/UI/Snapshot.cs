@@ -19,7 +19,7 @@ namespace Novasnap.UI
 {
     /// <summary>
     /// 見た目の確認用。画面外で開いて PNG に保存して終わる（中身は見本。保存・キーの監視はしない）。
-    /// --snapshot out.png --view settings-general|keys|capture|save|command|toast|pin|look / overlay-rect|window|full|free|snap / toast|toast-custom / editor|editor-text|editor-color|editor-shapes / pin / pin-hover|pin-hover-white / pin-menu
+    /// --snapshot out.png --view settings-general|keys|capture|save|command|toast|pin|look / overlay-rect|window|full|free|snap / toast|toast-custom / editor|editor-text|editor-color|editor-shapes|editor-resize / pin / pin-hover|pin-hover-white / pin-menu
     /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--nav top] [--bar bottom|left|right] [--end（設定画面を一番下まで送る）] [--width 窓の幅]
     /// </summary>
     internal static class Snapshot
@@ -68,7 +68,7 @@ namespace Novasnap.UI
                 w = Toast.ForSnapshot(new ToastInfo(SampleImage(1280, 720), Path.Combine(SavePaths.Root(s), "2026-12", "Notepad", "Novasnap_20261224_101500.png"),
                     "Novasnap_20261224_101500", SavePaths.Root(s), "Notepad", D.Rectangle.Empty) { Copied = true, Sample = true });
             }
-            else if (view is "editor" or "editor-text" or "editor-color" or "editor-shapes")
+            else if (view is "editor" or "editor-text" or "editor-color" or "editor-shapes" or "editor-resize")
                 w = EditorWindow.ForSnapshot(SampleImage(960, 540), view);
             else if (view == "pin")
                 w = PinWindow.ForSnapshot(SampleImage(480, 270));

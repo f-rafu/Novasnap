@@ -43,9 +43,11 @@ namespace Novasnap.UI
                 double k = percent / 100.0;
                 var m = new MenuItem { Header = $"{percent}%（{Sized(_state.Image.PixelWidth, k)} × {Sized(_state.Image.PixelHeight, k)}）" };
                 m.IsEnabled = Sized(_state.Image.PixelWidth, k) <= 16000 && Sized(_state.Image.PixelHeight, k) <= 16000;
-                m.Click += (_, _) => Resize(k);
+                m.Click += (_, _) => Resize(Sized(_state.Image.PixelWidth, k), Sized(_state.Image.PixelHeight, k), "smooth");
                 resize.Items.Add(m);
             }
+            resize.Items.Add(new Separator());
+            Add(resize, "editor.resizeCustom", null, AskResize);
             menu.Items.Add(resize);
             var pad = new MenuItem { Header = Loc.T("editor.pad") };
             foreach (var size in new[] { 16, 32, 64 })
@@ -158,21 +160,55 @@ namespace Novasnap.UI
             Apply(new State(Turned(_state.Image, how), items));
         }
 
-        private void Resize(double k)
+        /// <summary>数値と形式を指定して大きさを変える</summary>
+        private void AskResize()
+        {
+            CommitText();
+            AbortDrag();
+            var request = ResizeDialog.Ask(this, _state.Image.PixelWidth, _state.Image.PixelHeight);
+            Activate();
+            _host.Focus();
+            if (request is { } r) Resize(r.Width, r.Height, r.Mode, r.Gap, r.GapColor);
+        }
+
+        /// <param name="mode">smooth（なめらか）/ pixel（画素を混ぜない）/ gap（画素の間に隙間。大きさは PixelScale.Gapped の値）</param>
+        private void Resize(int w, int h, string mode, int gap = 0, string gapColor = "clear")
         {
             CommitText();
             AbortDrag();
             var image = _state.Image;
-            int w = Sized(image.PixelWidth, k), h = Sized(image.PixelHeight, k);
+            if (w == image.PixelWidth && h == image.PixelHeight && mode != "gap") return;
+            // 書き込みの場所。隙間を空ける時は、元の 1 画素が「画素 + 隙間」の幅になる
+            double kx = (w + (mode == "gap" ? gap : 0)) / (double)image.PixelWidth, ky = (h + (mode == "gap" ? gap : 0)) / (double)image.PixelHeight;
+            double k = Math.Sqrt(kx * ky);
+            var items = _state.Items.Select(a => a with
+            {
+                Points = ImmutableArray.CreateRange(a.Points, p => new Point(p.X * kx, p.Y * ky)),
+                Width = a.Width * k, FontSize = a.FontSize * k, Radius = a.Radius * k, Strength = Math.Max(2, a.Strength * k),
+            }).ToImmutableList();
+            Apply(new State(mode == "smooth" ? Smooth(image, w, h) : Pixels(image, w, h, mode == "gap" ? gap : 0, gapColor), items));
+        }
+
+        private static BitmapSource Smooth(BitmapSource image, int w, int h)
+        {
             var visual = new DrawingVisual();
             RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
             using (var dc = visual.RenderOpen()) dc.DrawImage(image, new Rect(0, 0, w, h));
-            var items = _state.Items.Select(a => a with
-            {
-                Points = ImmutableArray.CreateRange(a.Points, p => new Point(p.X * k, p.Y * k)),
-                Width = a.Width * k, FontSize = a.FontSize * k, Radius = a.Radius * k, Strength = Math.Max(2, a.Strength * k),
-            }).ToImmutableList();
-            Apply(new State(Opaque(ImageIo.Render(visual, w, h), image), items));
+            return Opaque(ImageIo.Render(visual, w, h), image);
+        }
+
+        /// <summary>画素を混ぜずに大きさを変える</summary>
+        private static BitmapSource Pixels(BitmapSource image, int w, int h, int gap, string gapColor)
+        {
+            var source = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
+            var from = new byte[source.PixelWidth * source.PixelHeight * 4];
+            source.CopyPixels(from, source.PixelWidth * 4, 0);
+            uint color = gapColor switch { "black" => 0xFF000000, "white" => 0xFFFFFFFF, _ => 0 };
+            var to = PixelScale.Resize(from, source.PixelWidth, source.PixelHeight, w, h, gap, color);
+            var result = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, to, w * 4);
+            result.Freeze();
+            // 透明な隙間を入れた画像は、透けたままにする
+            return gap > 0 && color == 0 ? result : Opaque(result, image);
         }
 
         /// <summary>周りに白い余白を足す</summary>

@@ -206,6 +206,11 @@ namespace Novasnap.Model
         public bool EditorBothEnds { get; set; }
         public double EditorMosaic { get; set; } = 14;
         public double EditorBlur { get; set; } = 12;
+        /// <summary>大きさを変える時の形式。smooth（なめらか）/ pixel（くっきり）/ gap（画素の間に隙間）</summary>
+        public string EditorResizeMode { get; set; } = "smooth";
+        public int EditorGapWidth { get; set; } = 1;
+        /// <summary>隙間の色。clear（透明）/ black / white</summary>
+        public string EditorGapColor { get; set; } = "clear";
 
         /// <summary>エディタで覚える値だけを写す（画像を開くだけの起動が、ほかの設定を古い値で書き戻さないように）</summary>
         public void CopyEditorFrom(AppSettings from)
@@ -229,6 +234,9 @@ namespace Novasnap.Model
             EditorBothEnds = from.EditorBothEnds;
             EditorMosaic = from.EditorMosaic;
             EditorBlur = from.EditorBlur;
+            EditorResizeMode = from.EditorResizeMode;
+            EditorGapWidth = from.EditorGapWidth;
+            EditorGapColor = from.EditorGapColor;
         }
 
         /// <summary>無くなったコマンドや知らない名前を、通知のボタン・クリックから外す</summary>
@@ -304,6 +312,9 @@ namespace Novasnap.Model
             EditorRadius = System.Math.Clamp(EditorRadius, 0, 40);
             EditorMosaic = System.Math.Clamp(EditorMosaic, 4, 60);
             EditorBlur = System.Math.Clamp(EditorBlur, 4, 60);
+            if (EditorResizeMode is not ("smooth" or "pixel" or "gap")) EditorResizeMode = "smooth";
+            EditorGapWidth = System.Math.Clamp(EditorGapWidth, 1, 64);
+            if (EditorGapColor is not ("clear" or "black" or "white")) EditorGapColor = "clear";
             if (FolderOrder is not ("month-app" or "app-month")) FolderOrder = "month-app";
             if (NavPosition is not ("left" or "top")) NavPosition = "left";
             DimPercent = System.Math.Clamp(DimPercent, 0, 80);
