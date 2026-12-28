@@ -206,17 +206,17 @@ namespace Novasnap
                 face.Add(s);
             }
 
+            Span<double> sides = stackalloc double[4];
             foreach (var shape in shapes.Values)
             {
                 if (shape.Highest == null) continue;
                 var r = Rectangle.FromLTRB(shape.Left, shape.Top, shape.Right, shape.Bottom);
                 // 外形の辺からこの深さまでに画素があれば、その列（行）は辺がある
                 int tall = Math.Max(3, r.Height / 16), wide = Math.Max(3, r.Width / 16);
-                Span<double> sides = stackalloc double[]
-                {
-                    Ratio(shape.Highest, r.Top, tall), Ratio(shape.Lowest!, r.Bottom, tall),
-                    Ratio(shape.Leftmost!, r.Left, wide), Ratio(shape.Rightmost!, r.Right, wide),
-                };
+                sides[0] = Ratio(shape.Highest, r.Top, tall);
+                sides[1] = Ratio(shape.Lowest!, r.Bottom, tall);
+                sides[2] = Ratio(shape.Leftmost!, r.Left, wide);
+                sides[3] = Ratio(shape.Rightmost!, r.Right, wide);
                 sides.Sort();
                 bool framed = sides[0] >= Edged || sides[0] >= Cracked && sides[1] >= Square;
                 if (framed || shape.Count >= (double)r.Width * r.Height * Solid) blobs.Add(new Blob(r, sides[0] >= Square));
