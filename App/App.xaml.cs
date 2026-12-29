@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -106,7 +107,7 @@ namespace Novasnap
             _standalone = true;
             ApplyLanguage();
             SessionEnding += (_, _) => EndSession();
-            if (!(pin ? PinImage(path) : OpenImage(path) != null))
+            if (!(pin ? PinImage(path) != null : OpenImage(path) != null))
             {
                 Shutdown();
                 return;
@@ -135,18 +136,26 @@ namespace Novasnap
             ? EditorWindow.Open(image, path, Path.GetFileNameWithoutExtension(path), Path.GetDirectoryName(path) ?? "")
             : null;
 
-        /// <summary>画像ファイルを参考表示する。開けなければ理由を出して false</summary>
-        private static bool PinImage(string path)
+        /// <summary>画像ファイルを参考表示する。開けなければ理由を出して null</summary>
+        private static PinWindow? PinImage(string path)
         {
-            try
-            {
-                PinWindow.OpenPath(path);
-                return true;
-            }
+            try { return PinWindow.OpenPath(path); }
             catch (Exception e)
             {
                 OpenFailed(e);
-                return false;
+                return null;
+            }
+        }
+
+        /// <summary>落とした画像を、まとめて参考表示か編集画面で開く</summary>
+        public static void OpenImages(IReadOnlyList<string> files, bool pin)
+        {
+            int opened = 0;
+            foreach (var file in files)
+            {
+                // 参考表示は同じ場所に出るので、ずらして全部見えるようにする
+                if (!pin) OpenImage(file);
+                else if (PinImage(file) is { } w) w.Cascade(opened++);
             }
         }
 

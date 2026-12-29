@@ -20,6 +20,7 @@ Novasnap - Windows のスクリーンショットツール
   Ctrl+PrtSc      囲んだ範囲を画面に貼る (参考表示。保存しない)
   通知領域        左クリックで設定、右クリックでメニュー
   画像を右クリック「Novasnap」→「編集」「参考表示」
+  設定画面に画像をドロップ → 「編集」か「参考表示」を選んで開く
   キーは設定の「ショートカット」で変えられる。
   撮った画像の保存先は、既定では「ピクチャ\Novasnap」。
   管理者として動いているアプリが手前にある間は、キーを受け取れない。
@@ -72,6 +73,7 @@ Novasnap - a screenshot tool for Windows
   Ctrl+PrtSc     Pin a region on screen (nothing is saved)
   Tray icon      Left-click: settings, right-click: menu
   Right-click an image > "Novasnap" > "Edit" / "Pin"
+  Drop an image on the settings window, then choose "Edit" or "Pin"
   Keys can be changed on the shortcut settings page.
   Captures are saved to "Pictures\Novasnap" by default.
   Hotkeys do not work while an app running as administrator is in front.

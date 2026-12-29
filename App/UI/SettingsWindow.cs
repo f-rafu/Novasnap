@@ -63,6 +63,7 @@ namespace Novasnap.UI
             Sound.Loaded += OnSoundLoaded;
             Closed += (_, _) => Sound.Loaded -= OnSoundLoaded;
 
+            InitDrop();
             Rebuild();
         }
 
@@ -138,7 +139,11 @@ namespace Novasnap.UI
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             };
             root.Children.Add(_scroll);
-            Content = root;
+            // ドロップの表示は全体の上に重ねる
+            var layers = new Grid();
+            layers.Children.Add(root);
+            layers.Children.Add(_dropHint = DropHint());
+            Content = layers;
 
             _tabLock = true;
             _tabs[_tab].IsChecked = true;

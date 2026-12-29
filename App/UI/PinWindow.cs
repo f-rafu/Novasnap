@@ -44,20 +44,26 @@ namespace Novasnap.UI
         /// <summary>右クリックメニューに、今の値を映す</summary>
         private Action _syncMenu = () => { };
 
-        public static void Open(BitmapSource image, D.Point? at = null) => Put(new PinWindow(image, at));
+        public static PinWindow Open(BitmapSource image, D.Point? at = null) => Put(new PinWindow(image, at));
 
         /// <summary>画像ファイルを参考表示する（動く GIF は動かす）。読めなければ例外</summary>
-        public static void OpenPath(string path)
-        {
-            if (GifPlayer.TryCreate(File.ReadAllBytes(path)) is { } gif) Put(new PinWindow(gif.Image, null, gif));
-            else Open(ImageIo.Load(path));
-        }
+        public static PinWindow OpenPath(string path) => GifPlayer.TryCreate(File.ReadAllBytes(path)) is { } gif
+            ? Put(new PinWindow(gif.Image, null, gif))
+            : Open(ImageIo.Load(path));
 
-        private static void Put(PinWindow w)
+        private static PinWindow Put(PinWindow w)
         {
             All.Add(w);
             w.Show();
             w.Activate();
+            return w;
+        }
+
+        /// <summary>まとめて開いた時に、index 個目を右下へずらす</summary>
+        public void Cascade(int index)
+        {
+            Left += 28 * index;
+            Top += 28 * index;
         }
 
         /// <summary>設定の「不透明度」を、開いている参考表示にも当てる（ホイールで変えた値は上書きする）</summary>

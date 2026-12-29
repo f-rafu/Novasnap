@@ -18,7 +18,7 @@ namespace Novasnap.Sys
         /// <summary>前の版の、並びに 2 つ出していた項目</summary>
         private static string[] OldKeys => new[] { Shell + "Novasnap.Edit", Shell + "Novasnap.Pin" };
         private static string AppKey => Root + @"\Applications\Novasnap.exe";
-        private static readonly string[] Types = { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff" };
+        private static string[] Types => ImageFiles.Extensions;
 
         /// <summary>on なら登録（名前や exe の場所が変わっていたら直る）、off なら消す。できなければ例外</summary>
         public static void Sync(bool on, string exe, string editLabel, string pinLabel)

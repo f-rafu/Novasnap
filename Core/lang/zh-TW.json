@@ -82,6 +82,10 @@
   "pin.closeAll": "全部關閉",
   "pin.noImage": "剪貼簿中沒有圖片",
 
+  "drop.title": "開啟圖片",
+  "drop.hint": "拖放圖片以開啟",
+  "drop.sub": "放開後選擇「編輯」或「釘選」",
+  "drop.count": "{0} 張圖片",
   "dialog.saveImage": "儲存圖片",
   "dialog.openImage": "選擇圖片",
   "dialog.images": "圖片",

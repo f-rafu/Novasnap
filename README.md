@@ -25,6 +25,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 | 通知領域のアイコン | 左クリックで設定、右クリックでメニュー |
 | 画像ファイルを右クリック → 「Novasnap」→「編集」 | 編集画面で開く |
 | 画像ファイルを右クリック → 「Novasnap」→「参考表示」 | 参考表示で画面に貼る |
+| 画像ファイルを設定画面にドラッグ＆ドロップ | 「編集」か「参考表示」を選んで開く |
 
 キーは設定の「ショートカット」で変えられる（使っている窓をすぐ撮るキーも割り当てられる）。
 
@@ -91,6 +92,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 
 ### 画像ファイルを開いて編集
 画像（png・jpg・bmp・gif・tif）を右クリックして「Novasnap」→「編集」。Windows 11 の新しいメニューでは「その他のオプションを確認」の中と「プログラムから開く」にある。
+設定画面に画像を落としても開ける（落とした後に「編集」「参考表示」を選ぶ。`Enter` で決定、`Esc` でやめる。複数まとめて落とすと、同じ方で全部開く）。
 常駐していればそのアプリが開く。していなければ編集画面だけが開き、窓を全部閉じると終了する。写真の向きの記録（EXIF）は反映し、保存の初期値は元の場所と名前（gif・tif は png）。
 メニューへの登録は設定の「一般」で切り替える（今のユーザーだけ。既定はオンで、起動時に登録する）。`Novasnap.exe --edit <画像>` でも開ける。
 
@@ -144,5 +146,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 ```powershell
 $env:NOVASNAP_ROOT="$env:TEMP\ns_snap"; Novasnap.exe --snapshot out.png --view settings-general
 ```
-`--view` は `settings-<general|keys|capture|save|command|toast|pin|look>` / `overlay-<rect|window|full|free|snap|pin>` / `toast` / `toast-custom`（大きい画像・ボタン多め）/ `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `editor-shapes`（吹き出し・番号・モザイクなど）/ `editor-resize`（大きさを指定する窓）/ `pin`（`--file <画像>` でそのファイル）/ `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）。
+`--view` は `settings-<general|keys|capture|save|command|toast|pin|look>` / `overlay-<rect|window|full|free|snap|pin>` / `toast` / `toast-custom`（大きい画像・ボタン多め）/ `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `editor-shapes`（吹き出し・番号・モザイクなど）/ `editor-resize`（大きさを指定する窓）/ `pin`（`--file <画像>` でそのファイル）/ `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）/ `settings-drop`（設定画面に画像を重ねた所）/ `drop`（落とした後の選択の窓）。
 ほかに `--lang en` `--light` `--nav top` `--bar bottom` `--end`（設定画面を一番下まで送る） `--width 600`（窓の幅）。

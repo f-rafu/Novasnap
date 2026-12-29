@@ -82,6 +82,10 @@
   "pin.closeAll": "Close all",
   "pin.noImage": "No image on the clipboard",
 
+  "drop.title": "Open image",
+  "drop.hint": "Drop an image to open it",
+  "drop.sub": "Then choose Edit or Pin",
+  "drop.count": "{0} images",
   "dialog.saveImage": "Save image",
   "dialog.openImage": "Choose an image",
   "dialog.images": "Images",

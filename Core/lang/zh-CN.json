@@ -82,6 +82,10 @@
   "pin.closeAll": "全部关闭",
   "pin.noImage": "剪贴板中没有图片",
 
+  "drop.title": "打开图片",
+  "drop.hint": "拖放图片以打开",
+  "drop.sub": "放开后选择“编辑”或“贴图”",
+  "drop.count": "{0} 张图片",
   "dialog.saveImage": "保存图片",
   "dialog.openImage": "选择图片",
   "dialog.images": "图片",
