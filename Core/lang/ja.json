@@ -347,7 +347,7 @@
   "notify.middleClick": "中クリック",
 
   "pinset.group": "参考表示の窓",
-  "pinset.opacity": "最初の不透明度",
+  "pinset.opacity": "不透明度",
   "pinset.border": "枠線と影を付ける",
   "pinset.help": "ドラッグで移動・ホイールで拡大縮小・Ctrl+ホイールで透け具合・矢印で 1px・Ctrl+M で最小化・Esc で閉じる・右クリックでメニュー。最小化と閉じるのボタンは、マウスを乗せると右上に出る。",
   "pinset.open": "今すぐ表示",

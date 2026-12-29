@@ -347,7 +347,7 @@
   "notify.middleClick": "가운데 클릭",
 
   "pinset.group": "고정 이미지 창",
-  "pinset.opacity": "처음 불투명도",
+  "pinset.opacity": "불투명도",
   "pinset.border": "테두리와 그림자",
   "pinset.help": "드래그: 이동・휠: 확대/축소・Ctrl+휠: 투명도・방향키: 1px・Ctrl+M: 최소화・Esc: 닫기・우클릭: 메뉴. 마우스를 올리면 오른쪽 위에 최소화·닫기 버튼이 나옴.",
   "pinset.open": "지금 고정",

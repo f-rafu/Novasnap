@@ -30,6 +30,8 @@ namespace Novasnap.UI
 
         private readonly BitmapSource _image;
         private readonly Image _view;
+        /// <summary>画像を囲む枠（枠線と影）</summary>
+        private readonly Border _frame;
         private readonly TextBlock _badgeText;
         private readonly Border _badge;
         /// <summary>右上の最小化・閉じる</summary>
@@ -45,6 +47,18 @@ namespace Novasnap.UI
             All.Add(w);
             w.Show();
             w.Activate();
+        }
+
+        /// <summary>設定の「不透明度」を、開いている参考表示にも当てる（ホイールで変えた値は上書きする）</summary>
+        public static void ApplyOpacity()
+        {
+            foreach (var w in All) w.Opacity = App.Settings.PinOpacity / 100.0;
+        }
+
+        /// <summary>設定の「枠線と影」を、開いている参考表示にも当てる</summary>
+        public static void ApplyBorder()
+        {
+            foreach (var w in All) w.SetBorder(App.Settings.PinBorder);
         }
 
         public static void CloseAll()
@@ -106,9 +120,9 @@ namespace Novasnap.UI
 
             _view = new Image { Source = image, Stretch = Stretch.Fill, Width = image.PixelWidth, Height = image.PixelHeight };
             // 画像がボタンより小さくても、枠と画像の位置は変えない
-            var frame = new Border { Child = _view, BorderThickness = new Thickness(s.PinBorder ? 1 : 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-            frame.SetResourceReference(Border.BorderBrushProperty, "Accent");
-            if (s.PinBorder) frame.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Opacity = 0.5 };
+            _frame = new Border { Child = _view, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            _frame.SetResourceReference(Border.BorderBrushProperty, "Accent");
+            SetBorder(s.PinBorder);
 
             _badgeText = Ui.Text("", "Text", 12, num: true);
             _badge = new Border { Child = _badgeText, Padding = new Thickness(8, 3, 8, 3), Opacity = 0, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6) };
@@ -116,7 +130,7 @@ namespace Novasnap.UI
             _badge.CornerRadius = Ui.Radius("RadiusM");
 
             var root = new Grid { Margin = new Thickness(Pad) };
-            root.Children.Add(frame);
+            root.Children.Add(_frame);
             root.Children.Add(_badge);
             _caption = Caption();
             root.Children.Add(_caption);
@@ -185,6 +199,19 @@ namespace Novasnap.UI
             box.SetResourceReference(Border.BorderBrushProperty, "Line2");
             box.CornerRadius = Ui.Radius("RadiusM");
             return box;
+        }
+
+        private void SetBorder(bool on)
+        {
+            double thickness = on ? 1 : 0, shift = _frame.BorderThickness.Left - thickness;
+            _frame.BorderThickness = new Thickness(thickness);
+            _frame.Effect = on ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Opacity = 0.5 } : null;
+            // 画像の位置が動かないように、枠の分だけ窓をずらす
+            if (IsLoaded && WindowState == WindowState.Normal)
+            {
+                Left += shift;
+                Top += shift;
+            }
         }
 
         private void ShowCaption(bool on)

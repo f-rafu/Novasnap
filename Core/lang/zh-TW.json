@@ -347,7 +347,7 @@
   "notify.middleClick": "按中鍵",
 
   "pinset.group": "釘選圖片視窗",
-  "pinset.opacity": "初始不透明度",
+  "pinset.opacity": "不透明度",
   "pinset.border": "加上框線與陰影",
   "pinset.help": "拖曳移動・滾輪縮放・Ctrl+滾輪調透明度・方向鍵移動 1px・Ctrl+M 最小化・Esc 關閉・右鍵開啟選單。滑鼠移上去時右上角會顯示最小化與關閉按鈕。",
   "pinset.open": "立即釘選",

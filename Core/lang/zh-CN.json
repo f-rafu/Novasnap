@@ -347,7 +347,7 @@
   "notify.middleClick": "中键单击",
 
   "pinset.group": "贴图窗口",
-  "pinset.opacity": "初始不透明度",
+  "pinset.opacity": "不透明度",
   "pinset.border": "添加边框和阴影",
   "pinset.help": "拖动移动・滚轮缩放・Ctrl+滚轮调透明度・方向键移动 1px・Ctrl+M 最小化・Esc 关闭・右键打开菜单。鼠标悬停时右上角显示最小化和关闭按钮。",
   "pinset.open": "立即贴图",

@@ -347,7 +347,7 @@
   "notify.middleClick": "Middle click",
 
   "pinset.group": "Pinned image window",
-  "pinset.opacity": "Initial opacity",
+  "pinset.opacity": "Opacity",
   "pinset.border": "Border and shadow",
   "pinset.help": "Drag to move, wheel to zoom, Ctrl+wheel for transparency, arrows for 1 px, Ctrl+M to minimize, Esc to close, right-click for the menu. Hover to show the minimize and close buttons at the top right.",
   "pinset.open": "Pin now",
