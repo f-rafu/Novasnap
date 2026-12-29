@@ -20,6 +20,7 @@ namespace Novasnap.UI
     /// <summary>
     /// 見た目の確認用。画面外で開いて PNG に保存して終わる（中身は見本。保存・キーの監視はしない）。
     /// --snapshot out.png --view settings-general|keys|capture|save|command|toast|pin|look / overlay-rect|window|full|free|snap / toast|toast-custom / editor|editor-text|editor-color|editor-shapes|editor-resize / pin / pin-hover|pin-hover-white / pin-menu
+    /// pin は --file &lt;画像&gt; でそのファイルを開く（動く GIF は撮る時のコマ）
     /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--nav top] [--bar bottom|left|right] [--end（設定画面を一番下まで送る）] [--width 窓の幅]
     /// </summary>
     internal static class Snapshot
@@ -71,7 +72,7 @@ namespace Novasnap.UI
             else if (view is "editor" or "editor-text" or "editor-color" or "editor-shapes" or "editor-resize")
                 w = EditorWindow.ForSnapshot(SampleImage(960, 540), view);
             else if (view == "pin")
-                w = PinWindow.ForSnapshot(SampleImage(480, 270));
+                w = Arg("--file", "") is { Length: > 0 } file ? PinWindow.ForSnapshot(Path.GetFullPath(file)) : PinWindow.ForSnapshot(SampleImage(480, 270));
             else if (view is "pin-hover" or "pin-hover-white")
                 // 右上のボタンが、暗い画像でも白い画像でも読めるかを見る
                 w = PinWindow.ForSnapshot(view == "pin-hover" ? SampleImage(480, 270) : White(480, 270), hover: true);

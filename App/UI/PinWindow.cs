@@ -20,7 +20,8 @@ namespace Novasnap.UI
     /// <summary>
     /// 参考表示: 撮った画像を画面に貼って置く小さい窓（保存はしない）。
     /// 普通の窓として扱う（タスクバー・Alt+Tab に出る）が、タイトルの帯は無く全面が画像。最小化と閉じるは乗せた時だけ右上に出す。
-    /// ドラッグで移動・ホイールで拡大縮小・Ctrl+ホイールで透け具合・Ctrl+M で最小化・Esc で閉じる・右クリックでメニュー
+    /// ドラッグで移動・ホイールで拡大縮小・Ctrl+ホイールで透け具合・Ctrl+M で最小化・Esc で閉じる・右クリックでメニュー。
+    /// 動く GIF は繰り返し動かす（コピー・編集は今のコマ）
     /// </summary>
     public sealed class PinWindow : Window
     {
@@ -29,6 +30,8 @@ namespace Novasnap.UI
         private static readonly List<PinWindow> All = new();
 
         private readonly BitmapSource _image;
+        /// <summary>動く GIF の時だけ</summary>
+        private readonly GifPlayer? _gif;
         private readonly Image _view;
         /// <summary>画像を囲む枠（枠線と影）</summary>
         private readonly Border _frame;
@@ -41,9 +44,17 @@ namespace Novasnap.UI
         /// <summary>右クリックメニューに、今の値を映す</summary>
         private Action _syncMenu = () => { };
 
-        public static void Open(BitmapSource image, D.Point? at = null)
+        public static void Open(BitmapSource image, D.Point? at = null) => Put(new PinWindow(image, at));
+
+        /// <summary>画像ファイルを参考表示する（動く GIF は動かす）。読めなければ例外</summary>
+        public static void OpenPath(string path)
         {
-            var w = new PinWindow(image, at);
+            if (GifPlayer.TryCreate(File.ReadAllBytes(path)) is { } gif) Put(new PinWindow(gif.Image, null, gif));
+            else Open(ImageIo.Load(path));
+        }
+
+        private static void Put(PinWindow w)
+        {
             All.Add(w);
             w.Show();
             w.Activate();
@@ -68,7 +79,9 @@ namespace Novasnap.UI
 
         public static void OpenClipboard()
         {
-            if (ImageIo.FromClipboard() is { } image) Open(image);
+            // コピーした GIF ファイルは、画像ではなくファイルとしてクリップボードに入っている
+            if (ImageIo.GifFileFromClipboard() is { } file) OpenOrToast(file);
+            else if (ImageIo.FromClipboard() is { } image) Open(image);
             else Toast.Error(Loc.T("pin.noImage"));
         }
 
@@ -80,8 +93,12 @@ namespace Novasnap.UI
                 Filter = Loc.T("dialog.images") + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff",
                 InitialDirectory = SavePaths.Root(App.Settings),
             };
-            if (d.ShowDialog() != true) return;
-            try { Open(ImageIo.Load(d.FileName)); }
+            if (d.ShowDialog() == true) OpenOrToast(d.FileName);
+        }
+
+        private static void OpenOrToast(string path)
+        {
+            try { OpenPath(path); }
             catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
             {
                 Toast.Error(Loc.T("editor.openFailed", e.Message));
@@ -96,6 +113,13 @@ namespace Novasnap.UI
             return w;
         }
 
+        /// <summary>見た目の確認用。画像ファイルを開いた形（動く GIF は動かす）</summary>
+        public static PinWindow ForSnapshot(string path)
+        {
+            var gif = GifPlayer.TryCreate(File.ReadAllBytes(path));
+            return new PinWindow(gif?.Image ?? ImageIo.Load(path), null, gif) { _offscreen = true };
+        }
+
         /// <summary>見た目の確認用。開く時と同じように今の値を映したメニュー</summary>
         public ContextMenu MenuForSnapshot()
         {
@@ -103,10 +127,11 @@ namespace Novasnap.UI
             return ContextMenu;
         }
 
-        private PinWindow(BitmapSource image, D.Point? at)
+        private PinWindow(BitmapSource image, D.Point? at, GifPlayer? gif = null)
         {
             var s = App.Settings;
             _image = image;
+            _gif = gif;
             Title = Loc.T("pin.title", image.PixelWidth, image.PixelHeight);
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -157,6 +182,13 @@ namespace Novasnap.UI
             DpiChanged += (_, _) => Resize();
             Loaded += (_, _) => Ui.FadeIn(root, 0);
             Closed += (_, _) => All.Remove(this);
+            if (_gif != null)
+            {
+                Loaded += (_, _) => _gif.Play();
+                // 最小化している間は止める
+                StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) _gif.Pause(); else _gif.Play(); };
+                Closed += (_, _) => _gif.Dispose();
+            }
 
             MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
             MouseWheel += (_, e) =>
@@ -213,6 +245,9 @@ namespace Novasnap.UI
                 Top += shift;
             }
         }
+
+        /// <summary>コピー・編集・保存に渡す画像。動く GIF は今のコマ</summary>
+        private BitmapSource Still() => _gif?.Still() ?? _image;
 
         private void ShowCaption(bool on)
         {
@@ -274,7 +309,7 @@ namespace Novasnap.UI
             switch (e.Key)
             {
                 case Key.Escape: Close(); break;
-                case Key.C when ctrl: _ = ImageIo.CopyAsync(_image); break;
+                case Key.C when ctrl: _ = ImageIo.CopyAsync(Still()); break;
                 case Key.S when ctrl: SaveAs(); break;
                 case Key.E when ctrl: Edit(); break;
                 case Key.M when ctrl: Minimize(); break;
@@ -300,7 +335,7 @@ namespace Novasnap.UI
                 menu.Items.Add(m);
                 return m;
             }
-            Item("pin.copy", () => _ = ImageIo.CopyAsync(_image), "Ctrl+C");
+            Item("pin.copy", () => _ = ImageIo.CopyAsync(Still()), "Ctrl+C");
             Item("pin.save", SaveAs, "Ctrl+S");
             Item("pin.edit", Edit, "Ctrl+E");
             menu.Items.Add(new Separator());
@@ -339,23 +374,31 @@ namespace Novasnap.UI
         private void Edit()
         {
             var name = SavePaths.FileName(App.Settings.NamePattern, DateTime.Now, null, App.Settings.MainFolder);
-            EditorWindow.Open(_image, null, name, SavePaths.Root(App.Settings));
+            EditorWindow.Open(Still(), null, name, SavePaths.Root(App.Settings));
         }
 
         private void SaveAs()
         {
             var s = App.Settings;
+            // 名前を決めている間もコマは進むので、呼んだ時のコマを取っておく
+            var still = Still();
+            const string stills = "PNG|*.png|JPEG|*.jpg|BMP|*.bmp";
             var d = new SaveFileDialog
             {
                 Title = Loc.T("dialog.saveImage"),
-                Filter = "PNG|*.png|JPEG|*.jpg|BMP|*.bmp",
-                FilterIndex = s.Format == "jpg" ? 2 : s.Format == "bmp" ? 3 : 1,
+                // 動く GIF は、動くまま（GIF）を先頭に出す。他の形は今のコマ
+                Filter = _gif == null ? stills : "GIF|*.gif|" + stills,
+                FilterIndex = _gif != null ? 1 : s.Format == "jpg" ? 2 : s.Format == "bmp" ? 3 : 1,
                 FileName = SavePaths.FileName(s.NamePattern, DateTime.Now, null, s.MainFolder),
             };
             var dir = SavePaths.Root(s);
             if (Directory.Exists(dir)) d.InitialDirectory = dir;
             if (d.ShowDialog(this) != true) return;
-            try { ImageIo.Save(_image, d.FileName, s.JpegQuality); }
+            try
+            {
+                if (_gif != null && Path.GetExtension(d.FileName).Equals(".gif", StringComparison.OrdinalIgnoreCase)) File.WriteAllBytes(d.FileName, _gif.Bytes);
+                else ImageIo.Save(still, d.FileName, s.JpegQuality);
+            }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
             {
                 Toast.Error(Loc.T("editor.saveFailed", e.Message));

@@ -138,9 +138,16 @@ namespace Novasnap
         /// <summary>画像ファイルを参考表示する。開けなければ理由を出して false</summary>
         private static bool PinImage(string path)
         {
-            if (LoadImage(path) is not { } image) return false;
-            PinWindow.Open(image);
-            return true;
+            try
+            {
+                PinWindow.OpenPath(path);
+                return true;
+            }
+            catch (Exception e)
+            {
+                OpenFailed(e);
+                return false;
+            }
         }
 
         /// <summary>画像ファイルを読む。読めなければ理由を出して null</summary>
@@ -149,10 +156,15 @@ namespace Novasnap
             try { return ImageIo.Load(path); }
             catch (Exception e)
             {
-                Log(e);
-                MessageBox.Show(Loc.T("editor.openFailed", e.Message), Id, MessageBoxButton.OK, MessageBoxImage.Warning);
+                OpenFailed(e);
                 return null;
             }
+        }
+
+        private static void OpenFailed(Exception e)
+        {
+            Log(e);
+            MessageBox.Show(Loc.T("editor.openFailed", e.Message), Id, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         /// <summary>言語と見た目を当て直す（言語で既定のフォントが変わる）</summary>

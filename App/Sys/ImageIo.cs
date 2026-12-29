@@ -124,6 +124,17 @@ namespace Novasnap.Sys
             return angle == 0 ? image : new TransformedBitmap(image, new RotateTransform(angle));
         }
 
+        /// <summary>クリップボードにコピーした GIF ファイル（1 つだけの時）。無ければ null</summary>
+        public static string? GifFileFromClipboard()
+        {
+            try
+            {
+                return Clipboard.ContainsFileDropList() && Clipboard.GetFileDropList() is { Count: 1 } files
+                    && files[0] is { } file && file.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? file : null;
+            }
+            catch (System.Runtime.InteropServices.ExternalException) { return null; }
+        }
+
         /// <summary>クリップボードの画像。無ければ null</summary>
         public static BitmapSource? FromClipboard()
         {

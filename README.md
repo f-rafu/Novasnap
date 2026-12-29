@@ -99,6 +99,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 タスクバーと Alt+Tab に出る普通の窓だが、タイトルの帯は無く全面が画像。最小化と閉じるのボタンは、マウスを乗せた時だけ右上に出る。
 ドラッグで移動、ホイールで拡大縮小、`Ctrl`+ホイールで透け具合、`Ctrl`+`M` で最小化、`Esc` で閉じる、右クリックでメニュー（不透明度・常に手前に出す など）。
 設定の「参考表示」の不透明度・枠線と影は、開いている参考表示にもその場で反映する。
+動く GIF は繰り返し動く（画像ファイル、コピーした `.gif` ファイル）。コピー・編集は今のコマ。「名前を付けて保存」は GIF のまま（動くまま）も選べる。
 
 ## 保存先
 既定は `C:\Users\<ユーザー名>\Pictures\Novasnap`。
@@ -143,5 +144,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 ```powershell
 $env:NOVASNAP_ROOT="$env:TEMP\ns_snap"; Novasnap.exe --snapshot out.png --view settings-general
 ```
-`--view` は `settings-<general|keys|capture|save|command|toast|pin|look>` / `overlay-<rect|window|full|free|snap|pin>` / `toast` / `toast-custom`（大きい画像・ボタン多め）/ `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `editor-shapes`（吹き出し・番号・モザイクなど）/ `editor-resize`（大きさを指定する窓）/ `pin` / `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）。
+`--view` は `settings-<general|keys|capture|save|command|toast|pin|look>` / `overlay-<rect|window|full|free|snap|pin>` / `toast` / `toast-custom`（大きい画像・ボタン多め）/ `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `editor-shapes`（吹き出し・番号・モザイクなど）/ `editor-resize`（大きさを指定する窓）/ `pin`（`--file <画像>` でそのファイル）/ `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）。
 ほかに `--lang en` `--light` `--nav top` `--bar bottom` `--end`（設定画面を一番下まで送る） `--width 600`（窓の幅）。
