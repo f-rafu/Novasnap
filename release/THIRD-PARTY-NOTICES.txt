@@ -1,0 +1,24 @@
+Third-party notices
+
+Novasnap.exe includes or uses the following components.
+
+1. .NET Runtime, WPF and Windows Forms
+   Copyright (c) .NET Foundation and Contributors. MIT License.
+   https://github.com/dotnet/runtime
+   https://github.com/dotnet/wpf
+   https://github.com/dotnet/winforms
+   (The zip without "-lite" bundles the runtime; see the "licenses" folder.)
+
+2. C#/WinRT (WinRT.Runtime.dll)
+   Copyright (c) Microsoft Corporation. MIT License.
+   https://github.com/microsoft/CsWinRT
+
+3. Windows SDK .NET projection (Microsoft.Windows.SDK.NET.dll)
+   Copyright (c) Microsoft Corporation.
+   Distributed under the Microsoft Software License Terms for the Windows SDK.
+   https://aka.ms/WinSDKLicenseURL
+
+Acknowledgement
+
+ShareX (https://getsharex.com/, (c) ShareX Team, GPL-3.0) was used as a
+reference for features and behavior. No ShareX code is included.

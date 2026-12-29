@@ -15,6 +15,9 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>Novasnap</Product>
     <Version>1.0.0</Version>
+    <Company>f-rafu</Company>
+    <Copyright>Copyright (c) 2026 f-rafu</Copyright>
+    <Description>Screenshot tool for Windows</Description>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);WFAC010</NoWarn>

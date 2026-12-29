@@ -8,10 +8,12 @@ dotnet build Novasnap/App/Novasnap.csproj -c Release -nologo -v minimal
 ```powershell
 Novasnap/App/bin/Release/net8.0-windows10.0.19041.0/Novasnap.exe
 ```
-配布用の 1 つの exe:
+配布用の zip（`Novasnap/publish/` に、.NET 同梱版・軽量版 `-lite`・`SHA256SUMS.txt`）:
 ```powershell
-dotnet publish Novasnap/App/Novasnap.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
+powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 ```
+版は `App/Novasnap.csproj` の `Version`。zip に入れる説明とライセンス表記は `release/`、ライセンスは [LICENSE](LICENSE)（MIT）。
+
 テスト: `dotnet test Novasnap/Tests/Novasnap.Tests.csproj`
 
 ## 使い方

@@ -1,0 +1,74 @@
+﻿# 配布用の zip を作る。出力は Novasnap\publish\（zip 2 つと SHA256SUMS.txt）
+#   Novasnap-<版>-win-x64.zip        .NET を同梱（そのまま動く）
+#   Novasnap-<版>-win-x64-lite.zip   .NET 8 Desktop Runtime が必要（小さい）
+$ErrorActionPreference = 'Stop'
+
+$root = $PSScriptRoot
+$project = Join-Path $root 'App\Novasnap.csproj'
+$tfm = 'net8.0-windows10.0.19041.0'
+$xml = [xml](Get-Content $project -Raw -Encoding UTF8)
+$version = "$($xml.Project.PropertyGroup.Version)".Trim()
+$out = Join-Path $root 'publish'
+$utf8 = New-Object System.Text.UTF8Encoding($true)
+
+# 配る文章はメモ帳で読めるように BOM と CRLF にそろえる
+function Copy-Text($from, $to) {
+    $text = [IO.File]::ReadAllText($from) -replace "`r?`n", "`r`n"
+    [IO.File]::WriteAllText($to, $text, $utf8)
+}
+
+New-Item -ItemType Directory -Force $out | Out-Null
+$zips = @()
+
+foreach ($lite in $false, $true) {
+    $name = "Novasnap-$version-win-x64"
+    if ($lite) { $name += '-lite' }
+    $stage = Join-Path $out "stage\$name"
+    $app = Join-Path $stage 'Novasnap'
+
+    # 前の形の中間ファイルや、デバッグ情報（開発機のパス）付きの出力を使い回さない
+    foreach ($dir in "App\bin\Release\$tfm\win-x64", "App\obj\Release\$tfm\win-x64", 'Core\bin\Release', 'Core\obj\Release', "publish\stage\$name") {
+        $path = Join-Path $root $dir
+        if (Test-Path $path) { Remove-Item $path -Recurse -Force }
+    }
+
+    $options = @(
+        '-c', 'Release', '-r', 'win-x64', '--self-contained', "$(-not $lite)".ToLower(),
+        '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true',
+        '-p:DebugType=none', '-p:DebugSymbols=false',
+        '-o', $app, '-nologo', '-v', 'minimal')
+    if (-not $lite) { $options += '-p:EnableCompressionInSingleFile=true' }
+    dotnet publish $project @options
+    if ($LASTEXITCODE -ne 0) { throw "publish に失敗: $name" }
+
+    Copy-Text (Join-Path $root 'release\README.txt') (Join-Path $app 'README.txt')
+    Copy-Text (Join-Path $root 'LICENSE') (Join-Path $app 'LICENSE.txt')
+    Copy-Text (Join-Path $root 'release\THIRD-PARTY-NOTICES.txt') (Join-Path $app 'THIRD-PARTY-NOTICES.txt')
+
+    if (-not $lite) {
+        # 同梱した .NET のライセンス（使った版の実行時パックから）
+        $config = Get-Content (Join-Path $root "App\bin\Release\$tfm\win-x64\Novasnap.runtimeconfig.json") -Raw | ConvertFrom-Json
+        $packages = $env:NUGET_PACKAGES
+        if (-not $packages) { $packages = Join-Path $env:USERPROFILE '.nuget\packages' }
+        $licenses = New-Item -ItemType Directory -Force (Join-Path $app 'licenses')
+        foreach ($framework in $config.runtimeOptions.includedFrameworks) {
+            $pack = Join-Path $packages "$($framework.name.ToLower()).runtime.win-x64\$($framework.version)"
+            $files = @(Get-ChildItem $pack -File | Where-Object { $_.Name -match '^(LICENSE|THIRD-?PARTY-?NOTICES)' })
+            if ($files.Count -eq 0) { throw "ライセンスが見つからない: $pack" }
+            foreach ($file in $files) {
+                Copy-Item $file.FullName (Join-Path $licenses "$($framework.name)-$($file.BaseName).txt")
+            }
+        }
+    }
+
+    # Compress-Archive は区切りが \ になることがあるので、Windows の tar で固める
+    $zip = Join-Path $out "$name.zip"
+    if (Test-Path $zip) { Remove-Item $zip -Force }
+    & "$env:SystemRoot\System32\tar.exe" -a -cf $zip -C $stage Novasnap
+    if ($LASTEXITCODE -ne 0) { throw "zip に失敗: $name" }
+    $zips += $zip
+}
+
+$sums = $zips | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $(Split-Path $_ -Leaf)" }
+[IO.File]::WriteAllText((Join-Path $out 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"))
+Get-ChildItem $out -File | Select-Object Name, Length
