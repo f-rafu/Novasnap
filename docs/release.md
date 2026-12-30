@@ -8,7 +8,8 @@
 鍵が無いまま作った版は自動で入れ替えない。最初の版を配る前に済ませる。
 
 ## 版を出す
-1. `App/Novasnap.csproj` の `Version` を上げる
+1. `App/Novasnap.csproj` の `Version` を上げる。
+   変更点を `Core/ReleaseHistory.cs` の版の一覧と `Core/lang/` の 5 言語の `history.<版>` に足す
 2. `publish.ps1` を実行する（最後に常用の鍵のパスフレーズを聞く）
 3. GitHub でリリースを下書きで作る。タグは `v<版>`
 4. `publish/` の zip 2 つ・`SHA256SUMS.txt`・`update.json`・`update.json.sig` を全部添付してから公開する

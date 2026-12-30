@@ -557,5 +557,8 @@
   "update.badSignature": "서명을 확인할 수 없습니다",
   "update.tooLarge": "파일이 너무 큽니다",
   "update.badHost": "허용되지 않은 연결 대상입니다: {0}",
-  "update.notes": "변경 내용 보기"
+  "update.notes": "변경 내용 보기",
+  "history.group": "업데이트 기록",
+  "history.1.2.0": "업데이트 확인 설명을 줄이고 GitHub 링크를 추가\nGitHub 링크의 이동 위치를 수정",
+  "history.1.1.0": "첫 공개 버전"
 }

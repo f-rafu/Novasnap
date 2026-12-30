@@ -557,5 +557,8 @@
   "update.badSignature": "署名が確かめられません",
   "update.tooLarge": "ファイルが大きすぎます",
   "update.badHost": "許可していない接続先です: {0}",
-  "update.notes": "変更点を見る"
+  "update.notes": "変更点を見る",
+  "history.group": "更新履歴",
+  "history.1.2.0": "更新の確認の説明を短くし、GitHub へのリンクを追加\nGitHub へのリンクの行き先を修正",
+  "history.1.1.0": "最初の公開版"
 }

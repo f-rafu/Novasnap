@@ -100,6 +100,8 @@ namespace Novasnap.UI
             var open = Ui.Btn(Loc.T("general.openLangDir"), Ui.IcFolder, click: () => Shell.OpenFolder(Storage.LangDir));
             Group(Loc.T("general.language"), Fld(Loc.T("general.language"), language), note, Buttons(open));
 
+            BuildHistory();
+
             const string site = "https://getsharex.com/", source = "https://github.com/ShareX/ShareX";
             var credit = Wrapped($"{Loc.T("about.sharex")}\n{site}\n{source}");
             credit.Margin = new Thickness(0, 0, 0, 10);
@@ -180,6 +182,30 @@ namespace Novasnap.UI
                 status,
                 Buttons(check, install, page),
                 auto);
+        }
+
+        /// <summary>版ごとの変更点（新しい順）</summary>
+        private void BuildHistory()
+        {
+            var list = new StackPanel();
+            foreach (var version in ReleaseHistory.Versions)
+            {
+                var head = Ui.Text(version, "Text", 13, bold: true, num: true);
+                head.Margin = new Thickness(0, 0, 0, 4);
+                list.Children.Add(head);
+                foreach (var item in ReleaseHistory.Items(version))
+                {
+                    // 折り返した行は「・」の右にそろえる
+                    var line = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
+                    var dot = Ui.Text("・");
+                    DockPanel.SetDock(dot, Dock.Left);
+                    line.Children.Add(dot);
+                    line.Children.Add(Wrapped(item));
+                    list.Children.Add(line);
+                }
+                list.Children.Add(new Border { Height = 8 });
+            }
+            Group(Loc.T("history.group"), list);
         }
 
         /// <summary>言語を変えて組み直した後、言語の欄に戻る</summary>
