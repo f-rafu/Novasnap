@@ -14,7 +14,7 @@ namespace ScreenDataCalc.UI
         /// <summary>基準のアクセント色の色相（#5B8CFF）</summary>
         public const double BaseHue = 222;
 
-        public const string DefaultUiFont = "Yu Gothic UI, Segoe UI, Meiryo UI";
+        public const string DefaultUiFont = "BIZ UDPGothic, Yu Gothic UI, Segoe UI, Meiryo UI";
         public const string DefaultNumFont = "Cascadia Mono, Consolas, BIZ UDGothic";
 
         public static event Action? Changed;

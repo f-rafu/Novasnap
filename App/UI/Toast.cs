@@ -279,7 +279,13 @@ namespace Novasnap.UI
             {
                 if (i.Path != null)
                 {
-                    if (s.ToastShowName) texts.Children.Add(Ui.Text(System.IO.Path.GetFileName(i.Path), "Text2", 12));
+                    if (s.ToastShowName)
+                    {
+                        // 下を空けないと、次の行が「_」に重なる
+                        var name = Ui.Text(System.IO.Path.GetFileName(i.Path), "Text2", 12);
+                        name.Margin = new Thickness(0, 1, 0, 3);
+                        texts.Children.Add(name);
+                    }
                     if (s.ToastShowFolder)
                     {
                         // 保存先の下は、フォルダ分けが分かる所だけ出す
@@ -308,7 +314,7 @@ namespace Novasnap.UI
             var bar = new Border
             {
                 Height = 3, RenderTransform = _left, RenderTransformOrigin = new Point(FromLeft ? 1 : 0, 0.5), Margin = new Thickness(0, 10, 0, 0),
-                CornerRadius = new CornerRadius(1.5), Visibility = _life > TimeSpan.Zero ? Visibility.Visible : Visibility.Hidden,
+                Visibility = _life > TimeSpan.Zero ? Visibility.Visible : Visibility.Hidden,
             };
             bar.SetResourceReference(Border.BackgroundProperty, _failed ? "Danger" : "Accent");
             body.Children.Add(bar);

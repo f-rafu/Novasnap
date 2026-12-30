@@ -226,7 +226,6 @@ namespace Novasnap.UI
             }
             else
             {
-                box.Padding = new Thickness(10, 0, 10, 0);
                 box.BorderThickness = new Thickness(0, 0, 0, 1);
             }
             box.SetResourceReference(Border.BorderBrushProperty, "Line");
@@ -284,18 +283,20 @@ namespace Novasnap.UI
         // 小さな部品（この窓の中だけ）
         // =====================================================================
 
-        /// <summary>まとまり 1 つ（Card）。題 + 中身</summary>
+        /// <summary>まとまり 1 つ。題 + 中身を、下の線で区切る（箱にはしない）</summary>
         private Border Group(string title, params UIElement[] kids)
         {
             var sp = new StackPanel();
-            var t = Ui.Text(title, "Text2", 12, bold: true);
+            var t = Ui.Text(title, "Text", 14, bold: true);
             t.TextWrapping = TextWrapping.Wrap;
             t.Margin = new Thickness(0, 0, 0, 12);
             sp.Children.Add(t);
             foreach (var k in kids) sp.Children.Add(k);
-            var card = Ui.Card(sp, new Thickness(0, 0, 0, 14));
+            var card = Ui.Card(sp, new Thickness(0, 0, 0, 8));
             card.SetResourceReference(Border.BackgroundProperty, "CardBg");
-            card.Padding = new Thickness(18, 16, 18, 10);
+            card.CornerRadius = new CornerRadius(0);
+            card.BorderThickness = new Thickness(0, 0, 0, 1);
+            card.Padding = new Thickness(12, 10, 12, 12);
             _body.Children.Add(card);
             return card;
         }

@@ -19,8 +19,7 @@ namespace Novasnap.Sys
             "zh-cn" => "Microsoft YaHei UI",
             "zh-tw" => "Microsoft JhengHei UI",
             "ko" => "Malgun Gothic",
-            "ja" => "",
-            _ => "Segoe UI Variable Text, Segoe UI",
+            _ => "",   // 日本語・英語は ThemeManager.DefaultUiFont
         };
 
         private static AppSettings? _tint;
@@ -42,30 +41,30 @@ namespace Novasnap.Sys
             }
             if (ThemeManager.IsDark)
             {
-                Set("Bg0", 0.30, 0.115);
-                Set("Bg1", 0.28, 0.150);
-                Set("Bg2", 0.27, 0.195);
-                Set("Bg3", 0.29, 0.255);
-                Set("CanvasBg", 0.24, 0.095);
-                Set("Line", 0.24, 0.240);
-                Set("Line2", 0.26, 0.345);
+                Set("Bg0", 0.07, 0.115);
+                Set("Bg1", 0.07, 0.150);
+                Set("Bg2", 0.07, 0.195);
+                Set("Bg3", 0.08, 0.255);
+                Set("CanvasBg", 0.06, 0.095);
+                Set("Line", 0.07, 0.240);
+                Set("Line2", 0.08, 0.345);
             }
             else
             {
-                Set("Bg0", 0.60, 0.945);
-                Set("Bg1", 0.70, 0.982);
-                Set("Bg2", 0.52, 0.915);
-                Set("Bg3", 0.50, 0.865);
-                Set("CanvasBg", 0.50, 0.930);
-                Set("Line", 0.40, 0.840);
-                Set("Line2", 0.34, 0.720);
+                Set("Bg0", 0.14, 0.945);
+                Set("Bg1", 0.18, 0.982);
+                Set("Bg2", 0.13, 0.915);
+                Set("Bg3", 0.13, 0.865);
+                Set("CanvasBg", 0.12, 0.930);
+                Set("Line", 0.10, 0.840);
+                Set("Line2", 0.09, 0.720);
             }
             res["Bg0Color"] = ((SolidColorBrush)res["Bg0"]).Color;
             Surfaces();
         }
 
         /// <summary>
-        /// 設定画面の箱（CardBg）と上の帯・タブ（BarBg）の地の色。
+        /// 設定画面のまとまり（CardBg）と上の帯・タブ（BarBg）の地の色。まとまりは背景画像がある時だけ地を敷く。
         /// 背景画像がある時は透かして、下の画像が見えるようにする
         /// </summary>
         public static void Surfaces()
@@ -80,7 +79,7 @@ namespace Novasnap.Sys
                 brush.Freeze();
                 res[key] = brush;
             }
-            Set("CardBg", "Bg1", image ? (byte)0xB4 : (byte)0xFF);
+            Set("CardBg", "Bg1", image ? (byte)0xB4 : (byte)0x00);
             Set("BarBg", "Bg0", image ? (byte)0x99 : (byte)0x00);
         }
 

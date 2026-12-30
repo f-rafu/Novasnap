@@ -70,7 +70,7 @@ namespace Novasnap.UI
 
             if (s.DropStyle != "split")
             {
-                var frame = new Rectangle { Margin = new Thickness(_small ? 8 : 16), StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 4, 3 }, RadiusX = 8, RadiusY = 8 };
+                var frame = new Rectangle { Margin = new Thickness(_small ? 8 : 16), StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 4, 3 }, RadiusX = 2, RadiusY = 2 };
                 frame.SetResourceReference(Shape.StrokeProperty, "Accent");
                 Children.Add(frame);
                 Children.Add(Words(null, Loc.T("drop.hint"), Loc.T("drop.sub")));
