@@ -14,7 +14,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>Novasnap</Product>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <Company>f-rafu</Company>
     <Copyright>Copyright (c) 2026 f-rafu</Copyright>
     <Description>Screenshot tool for Windows</Description>

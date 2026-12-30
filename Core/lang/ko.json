@@ -559,6 +559,7 @@
   "update.badHost": "허용되지 않은 연결 대상입니다: {0}",
   "update.notes": "변경 내용 보기",
   "history.group": "업데이트 기록",
+  "history.1.2.1": "설정의 \"일반\"에 버전별 업데이트 내역을 추가",
   "history.1.2.0": "업데이트 확인 설명을 줄이고 GitHub 링크를 추가\nGitHub 링크의 이동 위치를 수정",
   "history.1.1.0": "첫 공개 버전"
 }
