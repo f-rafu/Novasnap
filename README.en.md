@@ -69,7 +69,7 @@ Keep a captured image on screen.
 - Drag: move
 - Wheel: zoom
 - `Ctrl` + wheel: transparency
-- Right-click: menu
+- Right-click: menu (sharp pixel scaling and more)
 - `Esc`: close
 
 ### Notifications

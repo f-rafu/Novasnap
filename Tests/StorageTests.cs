@@ -78,6 +78,9 @@ public sealed class StorageTests : IDisposable
         var s = Storage.Load(_dir.File("none.json"));
         Assert.Equal("PrintScreen", s.HotkeyCapture.Keys);
         Assert.Equal(Modes.All, s.BarModes);
+        Assert.True(s.PinTopmost);
+        Assert.False(s.PinCrisp);
+        Assert.False(s.PinTurn);
         Assert.False(File.Exists(_dir.File("none.json")));
     }
 

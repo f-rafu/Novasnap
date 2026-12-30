@@ -414,6 +414,9 @@ namespace Novasnap.UI
             Group(Loc.T("pinset.group"),
                 SliderRow(Loc.T("pinset.opacity"), 20, 100, S.PinOpacity, new AppSettings().PinOpacity, v => { S.PinOpacity = v; PinWindow.ApplyOpacity(); Touch(); }),
                 Sw(Loc.T("pinset.border"), S.PinBorder, v => { S.PinBorder = v; PinWindow.ApplyBorder(); Touch(); }),
+                Sw(Loc.T("pin.topmost"), S.PinTopmost, v => { S.PinTopmost = v; PinWindow.ApplyTopmost(); Touch(); }),
+                Sw(Loc.T("pin.crisp"), S.PinCrisp, v => { S.PinCrisp = v; PinWindow.ApplyCrisp(); Touch(); }, Loc.T("pinset.crispNote")),
+                Sw(Loc.T("pin.turnMode"), S.PinTurn, v => { S.PinTurn = v; PinWindow.ApplyTurning(); Touch(); }, Loc.T("pinset.turnNote")),
                 Notes.Of(Loc.T("pinset.help")));
 
             Group(Loc.T("pinset.open"), Buttons(
