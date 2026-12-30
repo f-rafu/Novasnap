@@ -551,5 +551,11 @@
   "update.tray": "{0}(으)로 업데이트…",
   "update.badHash": "다운로드한 파일이 일치하지 않습니다",
   "update.badPackage": "배포 파일의 내용이 버전 {0}이(가) 아닙니다",
-  "update.noAsset": "이 에디션에 맞는 파일이 없습니다"
+  "update.noAsset": "이 에디션에 맞는 파일이 없습니다",
+  "update.unsigned": "서명이 없어 자동으로 설치하지 않습니다",
+  "update.adminNote": "관리자 권한으로 실행 중일 때는 자동으로 설치하지 않습니다",
+  "update.badSignature": "서명을 확인할 수 없습니다",
+  "update.tooLarge": "파일이 너무 큽니다",
+  "update.badHost": "허용되지 않은 연결 대상입니다: {0}",
+  "update.notes": "변경 내용 보기"
 }

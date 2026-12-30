@@ -11,6 +11,8 @@
   <!-- 画面の無い部品（テストはここだけを参照する） -->
   <ItemGroup>
     <EmbeddedResource Include="lang\*.json" LogicalName="lang.%(Filename).json" WithCulture="false" />
+    <!-- 更新の署名を確かめる公開鍵 -->
+    <EmbeddedResource Include="update-keys.txt" LogicalName="update-keys.txt" WithCulture="false" />
   </ItemGroup>
 
 </Project>

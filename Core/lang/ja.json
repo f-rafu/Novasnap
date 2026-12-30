@@ -551,5 +551,11 @@
   "update.tray": "{0} に更新…",
   "update.badHash": "ダウンロードしたファイルが一致しません",
   "update.badPackage": "配布物の中身が版 {0} ではありません",
-  "update.noAsset": "この版に合うファイルがありません"
+  "update.noAsset": "この版に合うファイルがありません",
+  "update.unsigned": "署名が無いため自動で入れ替えません",
+  "update.adminNote": "管理者で動いている間は自動で入れ替えません",
+  "update.badSignature": "署名が確かめられません",
+  "update.tooLarge": "ファイルが大きすぎます",
+  "update.badHost": "許可していない接続先です: {0}",
+  "update.notes": "変更点を見る"
 }

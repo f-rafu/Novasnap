@@ -6,11 +6,17 @@ using System.Text.Json;
 
 namespace Novasnap
 {
-    /// <summary>配布しているファイル 1 つ。Sha256 は GitHub が返した時だけ</summary>
-    public sealed record UpdateAsset(string Name, string Url, long Size, string? Sha256);
+    /// <summary>配布しているファイル 1 つ</summary>
+    public sealed record UpdateAsset(string Name, string Url, long Size);
 
-    /// <summary>公開されている一番新しい版。Zip は今の種類（.NET 同梱・軽量）に合うもの、Sums は SHA256SUMS.txt</summary>
-    public sealed record UpdateInfo(Version Version, string PageUrl, UpdateAsset? Zip, UpdateAsset? Sums);
+    /// <summary>
+    /// 公開されている一番新しい版。Zip は今の種類（.NET 同梱・軽量）に合うもの、
+    /// Manifest と Signature は署名した一覧とその署名（<see cref="UpdateManifest"/>）
+    /// </summary>
+    public sealed record UpdateInfo(Version Version, string PageUrl, UpdateAsset? Zip, UpdateAsset? Manifest, UpdateAsset? Signature)
+    {
+        public bool Signed => Manifest != null && Signature != null;
+    }
 
     /// <summary>GitHub のリリースから新しい版を読み取る（通信はしない）</summary>
     public static class UpdateRelease
@@ -18,9 +24,12 @@ namespace Novasnap
         public const string Repo = "f-rafu/Nonasnap";
         public const string LatestUrl = "https://api.github.com/repos/" + Repo + "/releases/latest";
         public const string PageUrl = "https://github.com/" + Repo + "/releases/latest";
-        public const string SumsName = "SHA256SUMS.txt";
         /// <summary>配布の種類。publish.ps1 が入れる（開発ビルドは空）</summary>
         public const string Full = "full", Lite = "lite";
+
+        /// <summary>通信してよい行き先。転送された先もここで確かめる</summary>
+        public static bool Allowed(Uri url) => url.IsAbsoluteUri && url.Scheme == Uri.UriSchemeHttps && url.IsDefaultPort
+            && (url.Host is "github.com" or "api.github.com" || url.Host.EndsWith(".githubusercontent.com", StringComparison.Ordinal));
 
         /// <summary>"v1.2.0" や "1.2" を 3 つ組の版にする。読めなければ null</summary>
         public static Version? ParseVersion(string? tag)
@@ -46,30 +55,19 @@ namespace Novasnap
                         var (name, url) = (Text(a, "name"), Text(a, "browser_download_url"));
                         if (name == null || url == null || !url.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase)) continue;
                         long size = a.TryGetProperty("size", out var n) && n.TryGetInt64(out var bytes) ? bytes : 0;
-                        var digest = Text(a, "digest");
-                        assets.Add(new UpdateAsset(name, url, size, digest?.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) == true ? digest[7..] : null));
+                        assets.Add(new UpdateAsset(name, url, size));
                     }
                 bool lite = flavor == Lite;
                 var zip = assets.FirstOrDefault(a => a.Name.StartsWith("Novasnap-", StringComparison.OrdinalIgnoreCase)
                     && a.Name.EndsWith(lite ? "-win-x64-lite.zip" : "-win-x64.zip", StringComparison.OrdinalIgnoreCase));
-                return new UpdateInfo(version, PageUrl, zip, assets.FirstOrDefault(a => a.Name.Equals(SumsName, StringComparison.OrdinalIgnoreCase)));
+                UpdateAsset? Named(string name) => assets.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                return new UpdateInfo(version, PageUrl, zip, Named(UpdateManifest.Name), Named(UpdateManifest.SignatureName));
             }
             catch (Exception e) when (e is JsonException or InvalidOperationException) { return null; }
         }
 
         private static string? Text(JsonElement e, string name) =>
             e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-
-        /// <summary>SHA256SUMS.txt（"ハッシュ  ファイル名" の行）から、そのファイルの値を探す</summary>
-        public static string? HashFor(string sums, string name)
-        {
-            foreach (var line in sums.Split('\n'))
-            {
-                var parts = line.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length == 2 && parts[1].TrimStart(' ', '*').Equals(name, StringComparison.OrdinalIgnoreCase)) return parts[0];
-            }
-            return null;
-        }
     }
 
     /// <summary>

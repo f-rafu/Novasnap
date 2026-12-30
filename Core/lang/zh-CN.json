@@ -551,5 +551,11 @@
   "update.tray": "更新到 {0}…",
   "update.badHash": "下载的文件不匹配",
   "update.badPackage": "发布包中不是版本 {0}",
-  "update.noAsset": "没有适合此版本的文件"
+  "update.noAsset": "没有适合此版本的文件",
+  "update.unsigned": "没有签名，不会自动安装",
+  "update.adminNote": "以管理员身份运行时不会自动安装",
+  "update.badSignature": "无法验证签名",
+  "update.tooLarge": "文件过大",
+  "update.badHost": "不允许连接的地址：{0}",
+  "update.notes": "查看更新内容"
 }

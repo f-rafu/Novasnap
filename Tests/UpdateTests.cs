@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Xunit;
 
 namespace Novasnap.Tests;
@@ -21,9 +22,10 @@ public sealed class UpdateTests : IDisposable
 
     private const string Release = """
         {"tag_name":"v1.2.0","assets":[
-          {"name":"Novasnap-1.2.0-win-x64-lite.zip","browser_download_url":"https://github.com/a/b/releases/download/v1.2.0/l.zip","size":10,"digest":"sha256:abc"},
-          {"name":"Novasnap-1.2.0-win-x64.zip","browser_download_url":"https://github.com/a/b/releases/download/v1.2.0/f.zip","size":20,"digest":null},
-          {"name":"SHA256SUMS.txt","browser_download_url":"https://github.com/a/b/releases/download/v1.2.0/SHA256SUMS.txt","size":3}
+          {"name":"Novasnap-1.2.0-win-x64-lite.zip","browser_download_url":"https://github.com/a/b/releases/download/v1.2.0/l.zip","size":10},
+          {"name":"Novasnap-1.2.0-win-x64.zip","browser_download_url":"https://github.com/a/b/releases/download/v1.2.0/f.zip","size":20},
+          {"name":"update.json","browser_download_url":"https://github.com/a/b/releases/download/v1.2.0/update.json","size":3},
+          {"name":"update.json.sig","browser_download_url":"https://github.com/a/b/releases/download/v1.2.0/update.json.sig","size":3}
         ]}
         """;
 
@@ -31,28 +33,75 @@ public sealed class UpdateTests : IDisposable
     public void ZipOfTheSameEditionIsPicked()
     {
         var lite = UpdateRelease.Parse(Release, UpdateRelease.Lite)!;
-        Assert.Equal((new Version(1, 2, 0), "Novasnap-1.2.0-win-x64-lite.zip", "abc"), (lite.Version, lite.Zip!.Name, lite.Zip.Sha256));
-        var full = UpdateRelease.Parse(Release, UpdateRelease.Full)!;
-        Assert.Equal(("Novasnap-1.2.0-win-x64.zip", null), (full.Zip!.Name, full.Zip.Sha256));
-        Assert.Equal(UpdateRelease.SumsName, full.Sums!.Name);
+        Assert.Equal((new Version(1, 2, 0), "Novasnap-1.2.0-win-x64-lite.zip", true), (lite.Version, lite.Zip!.Name, lite.Signed));
+        Assert.Equal("Novasnap-1.2.0-win-x64.zip", UpdateRelease.Parse(Release, UpdateRelease.Full)!.Zip!.Name);
     }
 
     [Fact]
     public void OtherHostsAndBrokenRepliesAreIgnored()
     {
         var other = UpdateRelease.Parse("""{"tag_name":"v9.0.0","assets":[{"name":"Novasnap-9.0.0-win-x64.zip","browser_download_url":"https://example.com/x.zip"}]}""", UpdateRelease.Full)!;
-        Assert.Null(other.Zip);
+        Assert.Equal((null, false), (other.Zip, other.Signed));
         Assert.Null(UpdateRelease.Parse("not json", UpdateRelease.Full));
         Assert.Null(UpdateRelease.Parse("""{"message":"Not Found"}""", UpdateRelease.Full));
     }
 
+    [Theory]
+    [InlineData("https://github.com/a/b", true)]
+    [InlineData("https://api.github.com/repos/a/b", true)]
+    [InlineData("https://release-assets.githubusercontent.com/x", true)]
+    [InlineData("http://github.com/a/b", false)]
+    [InlineData("https://github.com:8443/a", false)]
+    [InlineData("https://github.com.example.com/a", false)]
+    [InlineData("https://evilgithubusercontent.com/a", false)]
+    public void OnlyGitHubOverHttpsIsContacted(string url, bool allowed) => Assert.Equal(allowed, UpdateRelease.Allowed(new Uri(url)));
+
+    private const string Zip = "Novasnap-1.2.0-win-x64.zip";
+
+    private static string Public(ECDsa key) => Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
+
+    private static byte[] Manifest(string version = "1.2.0", long size = 20) =>
+        UpdateManifest.Create(Version.Parse(version), new[] { new ManifestFile(Zip, size, "abcd") });
+
     [Fact]
-    public void HashIsFoundByName()
+    public void SignedManifestGivesTheFile()
     {
-        const string sums = "1111  Novasnap-1.2.0-win-x64.zip\n2222  Novasnap-1.2.0-win-x64-lite.zip\n";
-        Assert.Equal("2222", UpdateRelease.HashFor(sums, "Novasnap-1.2.0-win-x64-lite.zip"));
-        Assert.Null(UpdateRelease.HashFor(sums, "Novasnap-1.2.0.zip"));
+        using var main = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var spare = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var keys = new[] { Public(main), Public(spare) };
+        var manifest = Manifest();
+        foreach (var key in new[] { main, spare })
+        {
+            var result = UpdateManifest.Check(manifest, UpdateManifest.Sign(manifest, key), keys, new Version(1, 2, 0), Zip);
+            Assert.Equal(new ManifestFile(Zip, 20, "abcd"), result.File);
+        }
     }
+
+    [Fact]
+    public void ForgedOrReusedManifestIsRejected()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var keys = new[] { Public(key) };
+        var manifest = Manifest();
+        var sign = UpdateManifest.Sign(manifest, key);
+        string? Error(byte[] data, string signature, string version = "1.2.0", string zip = Zip) =>
+            UpdateManifest.Check(data, signature, keys, Version.Parse(version), zip).Error;
+
+        Assert.Equal("update.badSignature", Error(manifest, UpdateManifest.Sign(manifest, other)));
+        Assert.Equal("update.badSignature", Error(Manifest(size: 21), sign));
+        Assert.Equal("update.badSignature", Error(manifest, "not base64"));
+        // 古い版の一覧を、新しい版として出し直す
+        Assert.Equal("update.badSignature", Error(manifest, sign, version: "1.3.0"));
+        Assert.Equal("update.noAsset", Error(manifest, sign, zip: "Novasnap-1.2.0-win-x64-lite.zip"));
+        var huge = Manifest(size: UpdateManifest.MaxZip + 1);
+        Assert.Equal("update.tooLarge", Error(huge, UpdateManifest.Sign(huge, key)));
+        Assert.Null(UpdateManifest.Check(manifest, sign, Array.Empty<string>(), new Version(1, 2, 0), Zip).File);
+    }
+
+    [Fact]
+    public void KeyFileSkipsComments() =>
+        Assert.Equal(new[] { "AAA", "BBB" }, UpdateManifest.ParseKeys("# 説明\r\nAAA\r\n\r\nBBB\r\n"));
 
     private string Write(string relative, string text)
     {

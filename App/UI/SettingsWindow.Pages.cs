@@ -111,7 +111,7 @@ namespace Novasnap.UI
         /// <summary>版の表示と更新</summary>
         private void BuildUpdate()
         {
-            var version = Ui.Text(Updater.CanInstall || _snapshot ? Updater.Current.ToString(3) : Loc.T("update.dev", Updater.Current.ToString(3)), "Text", 13, num: true);
+            var version = Ui.Text(Updater.IsRelease || _snapshot ? Updater.Current.ToString(3) : Loc.T("update.dev", Updater.Current.ToString(3)), "Text", 13, num: true);
             version.VerticalAlignment = VerticalAlignment.Center;
 
             var status = Wrapped("");
@@ -120,17 +120,20 @@ namespace Novasnap.UI
             void Show(bool busy = false)
             {
                 var info = Updater.Available;
+                var why = info == null ? null : Updater.Reason(info);
                 status.Text = busy ? Loc.T("update.checking") : Updater.State switch
                 {
                     UpdateState.Latest => Loc.T("update.latest"),
-                    UpdateState.Newer => Loc.T("update.newer", info!.Version.ToString(3)) + (Updater.CanInstall ? "" : "\n" + Loc.T("update.devNote")),
+                    UpdateState.Newer => Loc.T("update.newer", info!.Version.ToString(3)) + (why == null ? "" : "\n" + Loc.T(why)),
                     UpdateState.NotPublished => Loc.T("update.none"),
                     UpdateState.Failed => Loc.T("update.failed", Updater.Error),
                     _ => "",
                 };
                 status.Visibility = status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-                install.Visibility = info != null && Updater.CanInstall ? Visibility.Visible : Visibility.Collapsed;
-                page.Visibility = info != null && !Updater.CanInstall ? Visibility.Visible : Visibility.Collapsed;
+                install.Visibility = info != null && why == null ? Visibility.Visible : Visibility.Collapsed;
+                // 入れる前に変更点を読める。自分で入れる時は落とす場所にもなる
+                page.Visibility = info != null ? Visibility.Visible : Visibility.Collapsed;
+                page.Content = Loc.T(why == null ? "update.notes" : "update.page");
                 check.IsEnabled = install.IsEnabled = !busy && !Updater.Installing;
             }
 
@@ -163,7 +166,7 @@ namespace Novasnap.UI
                     App.Log(e);
                     status.Text = Loc.T("update.installFailed", e.Message);
                     check.IsEnabled = install.IsEnabled = true;
-                    page.Visibility = Visibility.Visible;   // 手で入れられるように
+                    page.Content = Loc.T("update.page");   // 手で入れられるように
                 }
             });
             page = Ui.Btn(Loc.T("update.page"), click: () => Shell.OpenSite(UpdateRelease.PageUrl));

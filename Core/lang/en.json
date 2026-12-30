@@ -551,5 +551,11 @@
   "update.tray": "Update to {0}…",
   "update.badHash": "The downloaded file does not match",
   "update.badPackage": "The package does not contain version {0}",
-  "update.noAsset": "There is no file for this edition"
+  "update.noAsset": "There is no file for this edition",
+  "update.unsigned": "Not signed, so it is not installed automatically",
+  "update.adminNote": "Updates are not installed automatically while running as administrator",
+  "update.badSignature": "The signature could not be verified",
+  "update.tooLarge": "The file is too large",
+  "update.badHost": "Connection to a host that is not allowed: {0}",
+  "update.notes": "See what's new"
 }

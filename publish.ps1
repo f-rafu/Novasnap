@@ -1,6 +1,8 @@
 ﻿# 配布用の zip を作る。出力は publish\（zip 2 つと SHA256SUMS.txt）
 #   Novasnap-<版>-win-x64.zip        .NET を同梱（そのまま動く）
 #   Novasnap-<版>-win-x64-lite.zip   .NET 8 Desktop Runtime が必要（小さい）
+#   update.json / update.json.sig    アプリが更新を確かめる署名付きの一覧（-NoSign で省く。手順は docs/release.md）
+param([switch]$NoSign)
 $ErrorActionPreference = 'Stop'
 
 $root = $PSScriptRoot
@@ -17,7 +19,17 @@ function Copy-Text($from, $to) {
     [IO.File]::WriteAllText($to, $text, $utf8)
 }
 
+# 署名の鍵が無い版を配ると、その版は後から署名付きの更新を受け取れない
+if (-not $NoSign -and -not (Get-Content (Join-Path $root 'Core\update-keys.txt') | Where-Object { $_.Trim() -and -not $_.StartsWith('#') })) {
+    throw '先に鍵を作る: dotnet run --project Tools/Signer -- keygen（手元で試すだけなら -NoSign）'
+}
+
 New-Item -ItemType Directory -Force $out | Out-Null
+# 前の版の署名を残さない
+foreach ($old in 'update.json', 'update.json.sig') {
+    $path = Join-Path $out $old
+    if (Test-Path $path) { Remove-Item $path -Force }
+}
 $zips = @()
 
 foreach ($lite in $false, $true) {
@@ -71,4 +83,9 @@ foreach ($lite in $false, $true) {
 
 $sums = $zips | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $(Split-Path $_ -Leaf)" }
 [IO.File]::WriteAllText((Join-Path $out 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"))
+
+if (-not $NoSign) {
+    dotnet run --project (Join-Path $root 'Tools\Signer') -c Release -- sign $out $version
+    if ($LASTEXITCODE -ne 0) { throw '署名に失敗' }
+}
 Get-ChildItem $out -File | Select-Object Name, Length

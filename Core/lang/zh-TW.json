@@ -551,5 +551,11 @@
   "update.tray": "更新至 {0}…",
   "update.badHash": "下載的檔案不相符",
   "update.badPackage": "發佈包中不是版本 {0}",
-  "update.noAsset": "沒有適合此版本的檔案"
+  "update.noAsset": "沒有適合此版本的檔案",
+  "update.unsigned": "沒有簽章，不會自動安裝",
+  "update.adminNote": "以系統管理員身分執行時不會自動安裝",
+  "update.badSignature": "無法驗證簽章",
+  "update.tooLarge": "檔案過大",
+  "update.badHost": "不允許連線的位址：{0}",
+  "update.notes": "查看更新內容"
 }
