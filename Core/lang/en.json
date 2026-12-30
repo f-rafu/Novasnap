@@ -545,7 +545,7 @@
   "update.confirmPins": "Pinned images will be closed. Update and restart?",
   "update.devNote": "Development builds are not replaced automatically",
   "update.auto": "Check for updates at startup",
-  "update.autoNote": "It only asks GitHub for the published version\nNo images or settings are sent",
+  "update.autoNote": "Checks GitHub for the latest release",
   "update.done": "Updated to Novasnap {0}",
   "update.notice": "Version {0} is available (click to open)",
   "update.tray": "Update to {0}…",

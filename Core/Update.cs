@@ -22,6 +22,7 @@ namespace Novasnap
     public static class UpdateRelease
     {
         public const string Repo = "f-rafu/Nonasnap";
+        public const string SiteUrl = "https://github.com/" + Repo;
         public const string LatestUrl = "https://api.github.com/repos/" + Repo + "/releases/latest";
         public const string PageUrl = "https://github.com/" + Repo + "/releases/latest";
         /// <summary>配布の種類。publish.ps1 が入れる（開発ビルドは空）</summary>

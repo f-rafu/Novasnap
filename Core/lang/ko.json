@@ -545,7 +545,7 @@
   "update.confirmPins": "열려 있는 참고 표시는 닫힙니다. 업데이트하고 다시 시작할까요?",
   "update.devNote": "개발 빌드는 자동으로 바꾸지 않습니다",
   "update.auto": "시작할 때 업데이트 확인",
-  "update.autoNote": "공개된 버전을 GitHub에 문의할 뿐입니다\n이미지와 설정은 보내지 않습니다",
+  "update.autoNote": "GitHub에 최신 릴리스가 있는지 확인합니다",
   "update.done": "Novasnap {0}(으)로 업데이트했습니다",
   "update.notice": "새 버전 {0}이(가) 있습니다(클릭하면 열기)",
   "update.tray": "{0}(으)로 업데이트…",

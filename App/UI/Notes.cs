@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
+using Novasnap.Sys;
 using ScreenDataCalc.UI;
 
 namespace Novasnap.UI
@@ -15,6 +17,17 @@ namespace Novasnap.UI
             t.LineHeight = 19;
             t.MaxWidth = 460;
             t.HorizontalAlignment = HorizontalAlignment.Left;
+            return t;
+        }
+
+        /// <summary>説明文の下に置くリンク。押すと既定のブラウザーで開く</summary>
+        public static TextBlock Link(string url)
+        {
+            var link = new Hyperlink(new Run(url));
+            link.SetResourceReference(TextElement.ForegroundProperty, "Accent");
+            link.Click += (_, _) => Shell.OpenSite(url);
+            var t = Of("");
+            t.Inlines.Add(link);
             return t;
         }
     }

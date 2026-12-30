@@ -545,7 +545,7 @@
   "update.confirmPins": "開啟中的參考顯示將關閉。要更新並重新啟動嗎？",
   "update.devNote": "開發版本不會自動取代",
   "update.auto": "啟動時檢查更新",
-  "update.autoNote": "只向 GitHub 查詢已發佈的版本\n不會傳送圖片和設定",
+  "update.autoNote": "檢查 GitHub 上是否有最新版本",
   "update.done": "已更新至 Novasnap {0}",
   "update.notice": "有新版本 {0}（點按開啟）",
   "update.tray": "更新至 {0}…",
