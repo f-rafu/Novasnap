@@ -587,6 +587,7 @@
   "update.badHost": "Connection to a host that is not allowed: {0}",
   "update.notes": "See what's new",
   "history.group": "Release history",
+  "history.1.3.0": "Added crisp pixel scaling to pinned images\nAdded defaults for always on top, crisp scaling and rotate/flip of pinned images to Settings\nSettings items now show a description on hover, and descriptions were rewritten\nMoved the update history to its own tab in Settings\nRefreshed the look: font, corners, tabs, icons and a pixel-art logo\nStronger accent colors with easier to read text, sliders and switches\nFixed the language changing when scrolling the wheel over the language box",
   "history.1.2.1": "Added a per-version update history to General settings",
   "history.1.2.0": "Shortened the update check note and added a link to GitHub\nFixed where the GitHub link points",
   "history.1.1.0": "First public release"
