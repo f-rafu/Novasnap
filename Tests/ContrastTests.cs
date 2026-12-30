@@ -22,5 +22,21 @@ public class ContrastTests
     }
 
     [Fact]
+    public void DarkenedYellowTurnsOrangeInsteadOfOlive()
+    {
+        var c = Contrast.Readable(Yellow, Light, 4.5);
+        Assert.True(c.R > c.G + 40);   // 橙寄り（緑と赤が近いと泥の色になる）
+        Assert.True(c.B < 40);         // 鮮やかさを保つ
+    }
+
+    [Fact]
+    public void WarmthPeaksAtYellow()
+    {
+        Assert.Equal(1, Contrast.Warmth(55));
+        Assert.Equal(0, Contrast.Warmth(222));
+        Assert.Equal(Contrast.Warmth(30), Contrast.Warmth(30 - 360));
+    }
+
+    [Fact]
     public void ReadableColorIsKept() => Assert.Equal(Yellow, Contrast.Readable(Yellow, Dark, 4.5));
 }

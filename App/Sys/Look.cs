@@ -32,7 +32,9 @@ namespace Novasnap.Sys
         {
             if (_tint is not { } s) return;
             var res = Application.Current.Resources;
-            double hue = ThemeManager.BaseHue + s.AccentHue, k = s.AccentSat / 100.0;
+            double hue = ThemeManager.BaseHue + s.AccentHue;
+            // 黄色あたりの地は、色を混ぜるほど泥の色に寄るので控える
+            double k = s.AccentSat / 100.0 * (1 - 0.5 * Contrast.Warmth(hue));
             void Set(string key, double sat, double light)
             {
                 var brush = new SolidColorBrush(ThemeManager.Hsl(hue, sat * k, light));
@@ -104,10 +106,22 @@ namespace Novasnap.Sys
             var res = Application.Current.Resources;
             var accent = ((SolidColorBrush)res["Accent"]).Color;
             var bg = ((SolidColorBrush)res["Bg2"]).Color;
-            var (r, g, b) = Contrast.Readable((accent.R, accent.G, accent.B), (bg.R, bg.G, bg.B), 4.5);
-            var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-            brush.Freeze();
-            res["AccentInk"] = brush;
+            void Set(string key, double ratio)
+            {
+                var (r, g, b) = Contrast.Readable((accent.R, accent.G, accent.B), (bg.R, bg.G, bg.B), ratio);
+                var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+                brush.Freeze();
+                res[key] = brush;
+            }
+            Set("AccentInk", 4.5);    // 字
+            Set("AccentEdge", 2.4);   // 縁・印
+            // 暗い地に黄色を薄く重ねると濁るので、もっと薄くする
+            if (ThemeManager.IsDark && Contrast.Warmth(ThemeManager.BaseHue + (_tint?.AccentHue ?? 0)) > 0.3)
+            {
+                var soft = new SolidColorBrush(Color.FromArgb(0x1C, accent.R, accent.G, accent.B));
+                soft.Freeze();
+                res["AccentSoft"] = soft;
+            }
         }
 
         /// <summary>普通の窓の共通の見た目（背景・文字・タイトルバー・アイコン）。テーマが変われば追いかける</summary>

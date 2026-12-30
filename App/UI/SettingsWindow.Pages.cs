@@ -100,8 +100,6 @@ namespace Novasnap.UI
             var open = Ui.Btn(Loc.T("general.openLangDir"), Ui.IcFolder, click: () => Shell.OpenFolder(Storage.LangDir));
             Group(Loc.T("general.language"), Fld(Loc.T("general.language"), language), note, Buttons(open));
 
-            BuildHistory();
-
             const string site = "https://getsharex.com/", source = "https://github.com/ShareX/ShareX";
             var credit = Wrapped($"{Loc.T("about.sharex")}\n{site}\n{source}");
             credit.Margin = new Thickness(0, 0, 0, 10);

@@ -15,18 +15,19 @@ using ScreenDataCalc.UI;
 namespace Novasnap.UI
 {
     /// <summary>
-    /// 設定画面（このアプリの主画面）。一般 / 保存 / 撮影 / 通知 / コマンド / 簡易パネル / 参考表示 / カスタム の 8 タブ。
+    /// 設定画面（このアプリの主画面）。一般 / 保存 / 撮影 / 通知 / コマンド / 簡易パネル / 参考表示 / カスタム と、欄の一番下の更新履歴の 9 タブ。
     /// 変えたらその場で反映し、少し遅らせてまとめて保存する（<see cref="App.SettingsChanged"/>）
     /// </summary>
     public sealed partial class SettingsWindow : Window
     {
         private static AppSettings S => App.Settings;
 
-        /// <summary>タブ（名前と、左のナビに出すアイコン）。順番は Ctrl+1〜8 と同じ</summary>
+        /// <summary>タブ（名前と、左のナビに出すアイコン）。順番は Ctrl+1〜9 と同じ。最後の更新履歴だけ、欄の一番下に離して置く</summary>
         private static readonly (string Key, string Glyph)[] Tabs =
         {
             ("general", "\uE713"), ("save", "\uE74E"), ("capture", "\uE722"), ("toast", "\uEA8F"),
             ("command", "\uE756"), ("quick", "\uE8A0"), ("pin", "\uE718"), ("look", "\uE790"),
+            ("history", "\uE81C"),
         };
 
         private readonly bool _snapshot;
@@ -194,7 +195,19 @@ namespace Novasnap.UI
 
         private Border Nav(bool left)
         {
-            Panel list = left ? new StackPanel { Margin = new Thickness(0, 8, 0, 8) } : new WrapPanel();
+            Panel list = left ? new StackPanel { Margin = new Thickness(0, 8, 0, 0) } : new WrapPanel();
+            var layout = new Grid();
+            if (left)
+            {
+                layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                layout.RowDefinitions.Add(new RowDefinition());
+            }
+            else
+            {
+                layout.ColumnDefinitions.Add(new ColumnDefinition());
+                layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            }
+            layout.Children.Add(list);
             for (int i = 0; i < Tabs.Length; i++)
             {
                 var (key, glyph) = Tabs[i];
@@ -214,10 +227,15 @@ namespace Novasnap.UI
                 Ui.AutomationName(rb, label);
                 rb.Checked += (_, _) => { if (!_tabLock) ShowTab(key); };
                 _tabs[key] = rb;
-                list.Children.Add(rb);
+                if (key != "history") { list.Children.Add(rb); continue; }
+                rb.VerticalAlignment = VerticalAlignment.Bottom;
+                rb.Margin = left ? new Thickness(0, 24, 0, 8) : new Thickness(24, 0, 0, 0);
+                if (left) Grid.SetRow(rb, 1);
+                else Grid.SetColumn(rb, 1);
+                layout.Children.Add(rb);
             }
 
-            var box = new Border { Child = list };
+            var box = new Border { Child = layout };
             if (left)
             {
                 box.Width = 160;
@@ -260,6 +278,7 @@ namespace Novasnap.UI
                 case "toast": BuildToast(); break;
                 case "pin": BuildPin(); break;
                 case "look": BuildLook(); break;
+                case "history": BuildHistory(); break;
                 default: BuildGeneral(); break;
             }
         }

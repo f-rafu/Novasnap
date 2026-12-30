@@ -27,7 +27,7 @@ namespace Novasnap.UI
             var shown = new WrapPanel();
             var more = new WrapPanel();
             var marker = new Rectangle { Width = 3, Height = 56, Visibility = Visibility.Collapsed };
-            marker.SetResourceReference(Shape.FillProperty, "AccentInk");
+            marker.SetResourceReference(Shape.FillProperty, "AccentEdge");
             var over = new Canvas { IsHitTestVisible = false };
             over.Children.Add(marker);
             var layers = new Grid { MinHeight = 62 };
@@ -113,7 +113,7 @@ namespace Novasnap.UI
                 {
                     var x = new Button
                     {
-                        Content = Glyphs.Make(Glyphs.Close, 8, stroke: 2.4), Width = 17, Height = 17, MinHeight = 0, Padding = new Thickness(0),
+                        Content = Glyphs.Make(Glyphs.Close, 8, stroke: 1.8), Width = 17, Height = 17, MinHeight = 0, Padding = new Thickness(0),
                         HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -5, -5, 0),
                         Focusable = false, ToolTip = Loc.T("panel.remove"),
                     };

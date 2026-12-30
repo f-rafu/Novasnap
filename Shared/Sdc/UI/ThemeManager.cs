@@ -91,9 +91,12 @@ namespace ScreenDataCalc.UI
         /// <summary>色相だけでなく鮮やかさ・明るさも決めたアクセント色（設定のスライダーの見本にも使う）</summary>
         /// <param name="sat">0〜100</param>
         /// <param name="light">-20〜20</param>
-        public static Color Accent(int shift, int sat, int light, bool dark) =>
-            Hsl(BaseHue + shift, Math.Clamp(sat, 0, 100) / 100.0 * (dark ? 1 : 0.88),
-                Math.Clamp((dark ? 0.66 : 0.48) + light / 100.0, 0.2, 0.9));
+        public static Color Accent(int shift, int sat, int light, bool dark)
+        {
+            double warm = Novasnap.Contrast.Warmth(BaseHue + shift);   // 黄色あたりは、少し暗いだけで濁る
+            return Hsl(BaseHue + shift, Math.Min(1, Math.Clamp(sat, 0, 100) / 100.0 * (1 + 0.15 * warm)),
+                Math.Clamp((dark ? 0.66 - 0.06 * warm : 0.48 + 0.02 * warm) + light / 100.0, 0.2, 0.9));
+        }
 
         /// <summary><see cref="Apply"/> の後で、アクセントを鮮やかさ・明るさ込みの色に差し替える（AnyTranslate / Novasnap）</summary>
         public static void OverrideAccent(int shift, int sat, int light)

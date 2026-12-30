@@ -291,7 +291,7 @@ namespace Novasnap.UI
                 Style = style, Width = 30, Height = 26, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), Focusable = false,
                 ToolTip = gesture == null ? label : $"{label}（{gesture}）",
             };
-            Glyphs.Put(b, glyph, stroke: 1.8);
+            Glyphs.Put(b, glyph, stroke: 1.4);
             Ui.AutomationName(b, label);
             b.Click += (_, _) => act();
             return b;

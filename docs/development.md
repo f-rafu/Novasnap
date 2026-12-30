@@ -83,7 +83,7 @@ $env:NOVASNAP_ROOT="$env:TEMP\ns_snap"; Novasnap.exe --snapshot out.png --view s
 
 | 名前 | 内容 |
 | --- | --- |
-| `settings-<general\|keys\|capture\|quick\|save\|command\|toast\|pin\|look>` | 設定の各ページ |
+| `settings-<general\|keys\|capture\|quick\|save\|command\|toast\|pin\|look\|history>` | 設定の各ページ |
 | `settings-drop` | 設定画面に画像を重ねた所 |
 | `quick` / `quick-drag` | 簡易パネル / 画像を重ねた所 |
 | `overlay-<rect\|window\|full\|free\|snap\|pin>` | 撮影画面 |

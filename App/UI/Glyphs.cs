@@ -70,7 +70,7 @@ namespace Novasnap.UI
         };
 
         /// <summary>線の太さ</summary>
-        public const double Stroke = 1.4;
+        public const double Stroke = 1.15;
 
         /// <summary>アイコン 1 つ。owner があればその文字色、なければ親から受け継いだ文字色</summary>
         public static FrameworkElement Make(string data, double size = 16, Control? owner = null, double stroke = Stroke)

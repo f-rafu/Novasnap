@@ -17,7 +17,7 @@ namespace Novasnap.UI
     internal static class BarView
     {
         /// <summary>パネル内のアイコンの線（共通より少し太くして読みやすくする）</summary>
-        private const double IconStroke = 1.8;
+        private const double IconStroke = 1.25;
 
         private static AppSettings S => App.Settings;
 
