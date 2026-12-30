@@ -1,2 +1,3 @@
-# 更新の署名を確かめる公開鍵（1 行に 1 つ）。`dotnet run --project Tools/Signer -- keygen` が書き込む。
-# 秘密鍵はここに置かない。
+# 更新の署名を確かめる公開鍵（1 行に 1 つ。1 つ目が常用、2 つ目が予備）。秘密鍵はここに置かない。
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEjt4ClPTd0GHrFyA+Ei01T9dC7d5pmRlZIAdRsRSYsJ2RbBTqyN5aFgho5R+yfuZ2DB9/PaOD98DfzX5jBXzJIw==
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDy1wAuYNod9YuQ/rc/J0GLUySlzBkPay/pq8sJhqpHSZhj6rxxEytv4i+pk7X/QgWSRLN61vgGHhZXfdKV3phw==
