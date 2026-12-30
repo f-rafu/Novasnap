@@ -559,6 +559,7 @@
   "update.badHost": "許可していない接続先です: {0}",
   "update.notes": "変更点を見る",
   "history.group": "更新履歴",
+  "history.1.2.1": "設定の「一般」に版ごとの更新履歴を追加",
   "history.1.2.0": "更新の確認の説明を短くし、GitHub へのリンクを追加\nGitHub へのリンクの行き先を修正",
   "history.1.1.0": "最初の公開版"
 }

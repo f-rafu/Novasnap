@@ -9,7 +9,7 @@ namespace Novasnap
     public static class ReleaseHistory
     {
         /// <summary>新しい順</summary>
-        public static readonly string[] Versions = { "1.2.0", "1.1.0" };
+        public static readonly string[] Versions = { "1.2.1", "1.2.0", "1.1.0" };
 
         public static string[] Items(string version) =>
             Loc.T("history." + version).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
