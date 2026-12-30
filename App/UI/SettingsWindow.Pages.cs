@@ -172,11 +172,14 @@ namespace Novasnap.UI
             page = Ui.Btn(Loc.T("update.page"), click: () => Shell.OpenSite(UpdateRelease.PageUrl));
             Show();
 
+            var auto = Sw(Loc.T("update.auto"), S.CheckUpdates, v => { S.CheckUpdates = v; Touch(); }, Loc.T("update.autoNote"));
+            auto.Children.Add(Indented(Notes.Link(UpdateRelease.SiteUrl)));
+
             Group(Loc.T("update.group"),
                 Fld(Loc.T("update.version"), version),
                 status,
                 Buttons(check, install, page),
-                Sw(Loc.T("update.auto"), S.CheckUpdates, v => { S.CheckUpdates = v; Touch(); }, Loc.T("update.autoNote")));
+                auto);
         }
 
         /// <summary>言語を変えて組み直した後、言語の欄に戻る</summary>
