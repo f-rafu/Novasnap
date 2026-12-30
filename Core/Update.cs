@@ -21,7 +21,7 @@ namespace Novasnap
     /// <summary>GitHub のリリースから新しい版を読み取る（通信はしない）</summary>
     public static class UpdateRelease
     {
-        public const string Repo = "f-rafu/Nonasnap";
+        public const string Repo = "f-rafu/Novasnap";
         public const string SiteUrl = "https://github.com/" + Repo;
         public const string LatestUrl = "https://api.github.com/repos/" + Repo + "/releases/latest";
         public const string PageUrl = "https://github.com/" + Repo + "/releases/latest";
