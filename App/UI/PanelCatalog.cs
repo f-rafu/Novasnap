@@ -1,3 +1,4 @@
+﻿using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Novasnap.Model;
@@ -28,6 +29,30 @@ namespace Novasnap.UI
             };
         }
 
+        /// <summary>設定で項目にマウスを乗せた時の、何をするかの説明（上部メニュー）</summary>
+        public static string BarTip(string id) => Loc.T(id switch
+        {
+            BarActions.Snap => "bar.snapTip",
+            BarActions.Pin => "bar.pinTip",
+            BarActions.Hide => "bar.hideTip",
+            BarActions.Folder => "bar.folderTip",
+            BarActions.Settings => "bar.settingsTip",
+            BarActions.Clip => "bar.clipTip",
+            _ => "tip.mode." + id,
+        });
+
+        /// <summary>同じく簡易パネル</summary>
+        public static string QuickTip(string id) =>
+            ToastActions.CommandId(id) != null ? Loc.T("tip.quick.command", Label(id, quick: true))
+            : Loc.T(Modes.All.Contains(id) ? "tip.mode." + id : "tip.quick." + id);
+
+        /// <summary>同じく通知のボタン</summary>
+        public static string ToastTip(string id) =>
+            ToastActions.CommandId(id) != null ? Loc.T("tip.toast.command", ToastLabel(id)) : Loc.T("tip.toast." + id);
+
+        /// <summary>同じく囲んだ後のメニュー</summary>
+        public static string SelectTip(string id) => Loc.T("select." + id + "Tip");
+
         public static FrameworkElement Icon(string id, double size)
         {
             if (ToastActions.CommandId(id) is { } command)
@@ -35,7 +60,7 @@ namespace Novasnap.UI
                 var program = App.Settings.Command(command)?.Program ?? "";
                 return ProgramIcon.Of(program) is { } image
                     ? new Image { Source = image, Width = size, Height = size }
-                    : Glyphs.Make(Glyphs.Command, size, stroke: 1.6);
+                    : Glyphs.Make(Glyphs.Command, size);
             }
             var data = id switch
             {
@@ -50,7 +75,7 @@ namespace Novasnap.UI
                 BarActions.Settings => Glyphs.Settings,
                 _ => Glyphs.OfMode(id),
             };
-            return Glyphs.Make(data, size, stroke: 1.6);
+            return Glyphs.Make(data, size);
         }
 
         /// <summary>囲んだ後のメニューの項目の名前</summary>
@@ -64,7 +89,7 @@ namespace Novasnap.UI
             _ => Glyphs.Save,
         };
 
-        public static StackPanel SelectTile(string id) => Tile(Glyphs.Make(SelectGlyph(id), 18, stroke: 1.6), SelectLabel(id));
+        public static StackPanel SelectTile(string id) => Tile(Glyphs.Make(SelectGlyph(id), 18), SelectLabel(id));
 
         /// <summary>通知のボタンの名前（通知に出る文字と同じ）</summary>
         public static string ToastLabel(string id) =>
@@ -97,7 +122,7 @@ namespace Novasnap.UI
                 ToastActions.Delete => Glyphs.Trash,
                 _ => null,
             };
-            return Tile(data == null ? Icon(id, 18) : Glyphs.Make(data, 18, stroke: 1.6), ToastLabel(id));
+            return Tile(data == null ? Icon(id, 18) : Glyphs.Make(data, 18), ToastLabel(id));
         }
 
         /// <summary>上にアイコン、下に名前を置いた中身</summary>

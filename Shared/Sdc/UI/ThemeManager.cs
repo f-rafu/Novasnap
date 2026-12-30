@@ -14,7 +14,7 @@ namespace ScreenDataCalc.UI
         /// <summary>基準のアクセント色の色相（#5B8CFF）</summary>
         public const double BaseHue = 222;
 
-        public const string DefaultUiFont = "Yu Gothic UI, Segoe UI, Meiryo UI";
+        public const string DefaultUiFont = "BIZ UDPGothic, Yu Gothic UI, Segoe UI, Meiryo UI";
         public const string DefaultNumFont = "Cascadia Mono, Consolas, BIZ UDGothic";
 
         public static event Action? Changed;
@@ -40,8 +40,8 @@ namespace ScreenDataCalc.UI
                 Set(res, "Line", Hsl(h, 0.08, 0.22));
                 Set(res, "Line2", Hsl(h, 0.08, 0.31));
                 Set(res, "Text", Hsl(h, 0.15, 0.95));
-                Set(res, "Text2", Hsl(h, 0.07, 0.68));
-                Set(res, "Text3", Hsl(h, 0.05, 0.46));
+                Set(res, "Text2", Hsl(h, 0.07, 0.75));
+                Set(res, "Text3", Hsl(h, 0.05, 0.58));
                 Set(res, "Danger", Color.FromRgb(0xFF, 0x5C, 0x6C));
                 Set(res, "DangerSoft", Color.FromArgb(0x33, 0xFF, 0x5C, 0x6C));
                 Set(res, "Success", Color.FromRgb(0x3D, 0xDC, 0x84));
@@ -59,8 +59,8 @@ namespace ScreenDataCalc.UI
                 Set(res, "Line", Hsl(h, 0.14, 0.86));
                 Set(res, "Line2", Hsl(h, 0.12, 0.74));
                 Set(res, "Text", Hsl(h, 0.20, 0.12));
-                Set(res, "Text2", Hsl(h, 0.08, 0.38));
-                Set(res, "Text3", Hsl(h, 0.06, 0.56));
+                Set(res, "Text2", Hsl(h, 0.08, 0.30));
+                Set(res, "Text3", Hsl(h, 0.06, 0.42));
                 Set(res, "Danger", Color.FromRgb(0xD9, 0x30, 0x45));
                 Set(res, "DangerSoft", Color.FromArgb(0x26, 0xD9, 0x30, 0x45));
                 Set(res, "Success", Color.FromRgb(0x1E, 0xA0, 0x5A));
@@ -91,9 +91,12 @@ namespace ScreenDataCalc.UI
         /// <summary>色相だけでなく鮮やかさ・明るさも決めたアクセント色（設定のスライダーの見本にも使う）</summary>
         /// <param name="sat">0〜100</param>
         /// <param name="light">-20〜20</param>
-        public static Color Accent(int shift, int sat, int light, bool dark) =>
-            Hsl(BaseHue + shift, Math.Clamp(sat, 0, 100) / 100.0 * (dark ? 1 : 0.88),
-                Math.Clamp((dark ? 0.66 : 0.48) + light / 100.0, 0.2, 0.9));
+        public static Color Accent(int shift, int sat, int light, bool dark)
+        {
+            double warm = Novasnap.Contrast.Warmth(BaseHue + shift);   // 黄色あたりは、少し暗いだけで濁る
+            return Hsl(BaseHue + shift, Math.Min(1, Math.Clamp(sat, 0, 100) / 100.0 * (1 + 0.15 * warm)),
+                Math.Clamp((dark ? 0.66 - 0.06 * warm : 0.48 + 0.02 * warm) + light / 100.0, 0.2, 0.9));
+        }
 
         /// <summary><see cref="Apply"/> の後で、アクセントを鮮やかさ・明るさ込みの色に差し替える（AnyTranslate / Novasnap）</summary>
         public static void OverrideAccent(int shift, int sat, int light)

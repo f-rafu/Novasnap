@@ -435,7 +435,7 @@ namespace Novasnap.UI
         private UIElement Swatch(Color color)
         {
             var ring = new Shapes.Ellipse { Width = 20, Height = 20, StrokeThickness = 2, Opacity = 0 };
-            ring.SetResourceReference(Shapes.Shape.StrokeProperty, "Accent");
+            ring.SetResourceReference(Shapes.Shape.StrokeProperty, "AccentEdge");
             var dot = new Shapes.Ellipse { Width = 14, Height = 14, Fill = Ui.Br(color), StrokeThickness = 1 };
             dot.SetResourceReference(Shapes.Shape.StrokeProperty, "Line2");
             var g = new Grid();
@@ -461,7 +461,7 @@ namespace Novasnap.UI
         private Button MoreButton()
         {
             _moreRing = new Shapes.Ellipse { Width = 22, Height = 22, StrokeThickness = 1.5, Opacity = 0 };
-            _moreRing.SetResourceReference(Shapes.Shape.StrokeProperty, "Accent");
+            _moreRing.SetResourceReference(Shapes.Shape.StrokeProperty, "AccentEdge");
             var wheel = new Shapes.Ellipse { Width = 18, Height = 18, Stroke = ColorPicker.HueBrush(), StrokeThickness = 3.5 };
             _moreDot = new Shapes.Ellipse { Width = 10, Height = 10 };
             var g = new Grid();
@@ -615,7 +615,7 @@ namespace Novasnap.UI
             var used = a != null ? CategoryOf(a.Kind) : CategoryOf(_tool);
             if (_tool == Tool.Wipe && a == null) used = Category.Effect;
             foreach (var (category, frame) in _frames)
-                frame.SetResourceReference(Border.BorderBrushProperty, category == used ? "Accent" : "Line");
+                frame.SetResourceReference(Border.BorderBrushProperty, category == used ? "AccentEdge" : "Line");
         }
 
         private void Present(FrameworkElement e, bool on)

@@ -22,6 +22,7 @@ namespace Novasnap.UI
     /// 普通の窓として扱う（タスクバー・Alt+Tab に出る）が、タイトルの帯は無く全面が画像。最小化と閉じるは乗せた時だけ右上に出す。
     /// ドラッグで移動・ホイールで拡大縮小・Ctrl+ホイールで透け具合・Ctrl+M で最小化・Esc で閉じる・右クリックでメニュー。
     /// 回転・反転は、右クリックで有効にした間だけ（下に操作の帯が出る。ホイールは回転に変わる）。コピー・保存・編集も見えている向きになる。
+    /// 拡大はなめらか。右クリックで、画素をぼかさないくっきり拡大に切り替えられる。
     /// 動く GIF は繰り返し動かす（コピー・編集は今のコマ）
     /// </summary>
     public sealed class PinWindow : Window
@@ -53,6 +54,8 @@ namespace Novasnap.UI
         private bool _turning;
         /// <summary>今の向き。有効を切っても残る</summary>
         private ImageTurn _turn;
+        /// <summary>拡大しても画素をぼかさない</summary>
+        private bool _crisp;
         private double _zoom = 1;
         private bool _offscreen;
         /// <summary>右クリックメニューに、今の値を映す</summary>
@@ -90,6 +93,24 @@ namespace Novasnap.UI
         public static void ApplyBorder()
         {
             foreach (var w in All) w.SetBorder(App.Settings.PinBorder);
+        }
+
+        /// <summary>設定の「常に手前に出す」を、開いている参考表示にも当てる</summary>
+        public static void ApplyTopmost()
+        {
+            foreach (var w in All) w.Topmost = App.Settings.PinTopmost;
+        }
+
+        /// <summary>設定の「ドットをくっきり拡大」を、開いている参考表示にも当てる</summary>
+        public static void ApplyCrisp()
+        {
+            foreach (var w in All) w.SetCrisp(App.Settings.PinCrisp);
+        }
+
+        /// <summary>設定の「回転・反転を使う」を、開いている参考表示にも当てる（変えた向きは残る）</summary>
+        public static void ApplyTurning()
+        {
+            foreach (var w in All) w.SetTurning(App.Settings.PinTurn);
         }
 
         public static void CloseAll()
@@ -162,14 +183,16 @@ namespace Novasnap.UI
             var s = App.Settings;
             _image = image;
             _gif = gif;
+            _crisp = s.PinCrisp;
             Title = Loc.T("pin.title", image.PixelWidth, image.PixelHeight);
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
             ResizeMode = ResizeMode.CanMinimize;
-            Topmost = true;
+            Topmost = s.PinTopmost;
             SizeToContent = SizeToContent.WidthAndHeight;
             SetResourceReference(FontFamilyProperty, "UiFont");
+            Look.Crisp(this);
             SetResourceReference(FontSizeProperty, "BaseFontSize");
             Look.Language(this);
 
@@ -202,19 +225,22 @@ namespace Novasnap.UI
             MouseLeave += (_, _) => ShowCaption(false);
             Opacity = s.PinOpacity / 100.0;
             ContextMenu = Menu();
+            if (s.PinTurn) SetTurning(true);
 
             SourceInitialized += (_, _) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
                 if (_offscreen) return;
                 var p = at ?? Center();
-                Native.SetWindowPos(h, Native.HWND_TOPMOST, p.X, p.Y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+                // 「常に手前に出す」を切っている時は、最前面にしない
+                var order = Topmost ? Native.HWND_TOPMOST : Native.HWND_NOTOPMOST;
+                Native.SetWindowPos(h, order, p.X, p.Y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
                 Resize();
                 // 画像の左上が、撮った場所に重なるようにする
                 var dpi = VisualTreeHelper.GetDpi(this);
                 double edge = Pad + (App.Settings.PinBorder ? 1 : 0);
                 if (at != null)
-                    Native.SetWindowPos(h, Native.HWND_TOPMOST, p.X - (int)Math.Round(edge * dpi.DpiScaleX), p.Y - (int)Math.Round(edge * dpi.DpiScaleY),
+                    Native.SetWindowPos(h, order, p.X - (int)Math.Round(edge * dpi.DpiScaleX), p.Y - (int)Math.Round(edge * dpi.DpiScaleY),
                         0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
             };
             DpiChanged += (_, _) => Resize();
@@ -291,7 +317,7 @@ namespace Novasnap.UI
                 Style = style, Width = 30, Height = 26, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), Focusable = false,
                 ToolTip = gesture == null ? label : $"{label}（{gesture}）",
             };
-            Glyphs.Put(b, glyph, stroke: 1.8);
+            Glyphs.Put(b, glyph, stroke: 1.4);
             Ui.AutomationName(b, label);
             b.Click += (_, _) => act();
             return b;
@@ -393,7 +419,13 @@ namespace Novasnap.UI
             _view.Height = Math.Max(1, _image.PixelHeight * _zoom / dpi.DpiScaleY);
             // 等倍で 90° 刻みなら画素のまま出せる
             bool exact = Math.Abs(_zoom - 1) < 0.001 && _turn.IsRightAngle;
-            RenderOptions.SetBitmapScalingMode(_view, exact ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+            RenderOptions.SetBitmapScalingMode(_view, _crisp || exact ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+        }
+
+        private void SetCrisp(bool on)
+        {
+            _crisp = on;
+            Resize();
         }
 
         private void SetZoom(double zoom)
@@ -464,6 +496,9 @@ namespace Novasnap.UI
             Item("pin.edit", Edit, "Ctrl+E");
             menu.Items.Add(new Separator());
             Item("pin.actualSize", () => SetZoom(1), "0");
+            var crisp = Item("pin.crisp", () => { });
+            crisp.IsCheckable = true;
+            crisp.Click += (_, _) => SetCrisp(crisp.IsChecked);
             var opacity = new MenuItem { Header = Loc.T("pin.opacity") };
             var steps = new List<(int Percent, MenuItem Item)>();
             foreach (var v in new[] { 100, 80, 60, 40, 20 })
@@ -501,6 +536,7 @@ namespace Novasnap.UI
                 // ホイールで間の値にした時はどれにも付けない（親の項目に今の % が出る）
                 foreach (var (percent, item) in steps) item.IsChecked = percent == now;
                 opacity.InputGestureText = now + "%";
+                crisp.IsChecked = _crisp;
                 top.IsChecked = Topmost;
                 turnMode.IsChecked = _turning;
                 foreach (var item in turns) item.Visibility = _turning ? Visibility.Visible : Visibility.Collapsed;

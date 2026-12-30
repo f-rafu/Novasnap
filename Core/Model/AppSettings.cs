@@ -230,6 +230,11 @@ namespace Novasnap.Model
         // ---- 参考表示 ----
         public int PinOpacity { get; set; } = 100;
         public bool PinBorder { get; set; } = true;
+        public bool PinTopmost { get; set; } = true;
+        /// <summary>拡大しても画素をぼかさない（ドット絵向け）</summary>
+        public bool PinCrisp { get; set; }
+        /// <summary>回転・反転を使う</summary>
+        public bool PinTurn { get; set; }
 
         // ---- 見た目 ----
         public string BaseMode { get; set; } = "dark";

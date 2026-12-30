@@ -107,7 +107,7 @@ namespace Novasnap.UI
         private void Update()
         {
             Content = Recording ? Loc.T("keys.recording") : KeyText.Show(_spec);
-            if (Recording) SetResourceReference(BorderBrushProperty, "Accent");
+            if (Recording) SetResourceReference(BorderBrushProperty, "AccentEdge");
             else ClearValue(BorderBrushProperty);
         }
 

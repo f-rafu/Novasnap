@@ -24,7 +24,7 @@ namespace Novasnap.UI
     /// </summary>
     public sealed class QuickPanel : Window
     {
-        private const double PanelWidth = 312, Edge = 14;
+        private const double PanelWidth = 336, Edge = 14;
 
         private static QuickPanel? _open;
         private static AppSettings S => App.Settings;
@@ -81,6 +81,7 @@ namespace Novasnap.UI
             UseLayoutRounding = true;
             AllowDrop = true;
             SetResourceReference(FontFamilyProperty, "UiFont");
+            Look.Crisp(this);
             SetResourceReference(FontSizeProperty, "BaseFontSize");
             SetResourceReference(ForegroundProperty, "Text");
             Look.Language(this);
@@ -157,7 +158,7 @@ namespace Novasnap.UI
                 var item = id;
                 var b = Ui.Btn("", click: () => Run(item));
                 b.Content = PanelCatalog.Tile(item, quick: true);
-                b.Width = 68;
+                b.Width = 74;
                 b.Height = 56;
                 b.Padding = new Thickness(1, 3, 1, 3);
                 b.Margin = new Thickness(2);

@@ -15,18 +15,19 @@ using ScreenDataCalc.UI;
 namespace Novasnap.UI
 {
     /// <summary>
-    /// 設定画面（このアプリの主画面）。一般 / 保存 / 撮影 / 通知 / コマンド / 簡易パネル / 参考表示 / カスタム の 8 タブ。
+    /// 設定画面（このアプリの主画面）。一般 / 保存 / 撮影 / 通知 / コマンド / 簡易パネル / 参考表示 / カスタム と、欄の一番下の更新履歴の 9 タブ。
     /// 変えたらその場で反映し、少し遅らせてまとめて保存する（<see cref="App.SettingsChanged"/>）
     /// </summary>
     public sealed partial class SettingsWindow : Window
     {
         private static AppSettings S => App.Settings;
 
-        /// <summary>タブ（名前と、左のナビに出すアイコン）。順番は Ctrl+1〜8 と同じ</summary>
+        /// <summary>タブ（名前と、左のナビに出すアイコン）。順番は Ctrl+1〜9 と同じ。最後の更新履歴だけ、欄の一番下に離して置く</summary>
         private static readonly (string Key, string Glyph)[] Tabs =
         {
             ("general", "\uE713"), ("save", "\uE74E"), ("capture", "\uE722"), ("toast", "\uEA8F"),
             ("command", "\uE756"), ("quick", "\uE8A0"), ("pin", "\uE718"), ("look", "\uE790"),
+            ("history", "\uE81C"),
         };
 
         private readonly bool _snapshot;
@@ -130,7 +131,8 @@ namespace Novasnap.UI
             _scroll = new ScrollViewer
             {
                 Content = _body, Focusable = false,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                // いつも幅を取る（送れないタブだけ中身が広がらないように）
+                VerticalScrollBarVisibility = ScrollBarVisibility.Visible, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             };
             root.Children.Add(_scroll);
             // ドロップの表示は全体の上に重ねる
@@ -149,11 +151,10 @@ namespace Novasnap.UI
         private Border Header()
         {
             var g = new DockPanel { LastChildFill = false };
-            var name = Ui.Text("Novasnap", "Text", 16, bold: true);
-            g.Children.Add(name);
+            g.Children.Add(new Logo { VerticalAlignment = VerticalAlignment.Center });
             var version = Ui.Text(Updater.Current.ToString(3), "Text2", 11.5);
-            version.Margin = new Thickness(8, 3, 0, 0);
-            version.VerticalAlignment = VerticalAlignment.Center;
+            version.Margin = new Thickness(-12, 0, 0, 0);   // 画像の右の余白を詰める
+            version.VerticalAlignment = VerticalAlignment.Bottom;
             g.Children.Add(version);
 
             var shoot = Ui.Btn("", style: "AccentButton", click: Capture);
@@ -195,7 +196,19 @@ namespace Novasnap.UI
 
         private Border Nav(bool left)
         {
-            Panel list = left ? new StackPanel { Margin = new Thickness(0, 8, 0, 8) } : new WrapPanel();
+            Panel list = left ? new StackPanel { Margin = new Thickness(0, 8, 0, 0) } : new WrapPanel();
+            var layout = new Grid();
+            if (left)
+            {
+                layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                layout.RowDefinitions.Add(new RowDefinition());
+            }
+            else
+            {
+                layout.ColumnDefinitions.Add(new ColumnDefinition());
+                layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            }
+            layout.Children.Add(list);
             for (int i = 0; i < Tabs.Length; i++)
             {
                 var (key, glyph) = Tabs[i];
@@ -215,10 +228,15 @@ namespace Novasnap.UI
                 Ui.AutomationName(rb, label);
                 rb.Checked += (_, _) => { if (!_tabLock) ShowTab(key); };
                 _tabs[key] = rb;
-                list.Children.Add(rb);
+                if (key != "history") { list.Children.Add(rb); continue; }
+                rb.VerticalAlignment = VerticalAlignment.Bottom;
+                rb.Margin = left ? new Thickness(0, 24, 0, 8) : new Thickness(24, 0, 0, 0);
+                if (left) Grid.SetRow(rb, 1);
+                else Grid.SetColumn(rb, 1);
+                layout.Children.Add(rb);
             }
 
-            var box = new Border { Child = list };
+            var box = new Border { Child = layout };
             if (left)
             {
                 box.Width = 160;
@@ -226,7 +244,6 @@ namespace Novasnap.UI
             }
             else
             {
-                box.Padding = new Thickness(10, 0, 10, 0);
                 box.BorderThickness = new Thickness(0, 0, 0, 1);
             }
             box.SetResourceReference(Border.BorderBrushProperty, "Line");
@@ -262,6 +279,7 @@ namespace Novasnap.UI
                 case "toast": BuildToast(); break;
                 case "pin": BuildPin(); break;
                 case "look": BuildLook(); break;
+                case "history": BuildHistory(); break;
                 default: BuildGeneral(); break;
             }
         }
@@ -284,18 +302,20 @@ namespace Novasnap.UI
         // 小さな部品（この窓の中だけ）
         // =====================================================================
 
-        /// <summary>まとまり 1 つ（Card）。題 + 中身</summary>
+        /// <summary>まとまり 1 つ。題 + 中身を、下の線で区切る（箱にはしない）</summary>
         private Border Group(string title, params UIElement[] kids)
         {
             var sp = new StackPanel();
-            var t = Ui.Text(title, "Text2", 12, bold: true);
+            var t = Ui.Text(title, "Text", 14, bold: true);
             t.TextWrapping = TextWrapping.Wrap;
             t.Margin = new Thickness(0, 0, 0, 12);
             sp.Children.Add(t);
             foreach (var k in kids) sp.Children.Add(k);
-            var card = Ui.Card(sp, new Thickness(0, 0, 0, 14));
+            var card = Ui.Card(sp, new Thickness(0, 0, 0, 8));
             card.SetResourceReference(Border.BackgroundProperty, "CardBg");
-            card.Padding = new Thickness(18, 16, 18, 10);
+            card.CornerRadius = new CornerRadius(0);
+            card.BorderThickness = new Thickness(0, 0, 0, 1);
+            card.Padding = new Thickness(12, 10, 12, 12);
             _body.Children.Add(card);
             return card;
         }
@@ -398,7 +418,7 @@ namespace Novasnap.UI
             box = Ui.IntBox(Math.Clamp(value, min, max), _ =>
             {
                 if (int.TryParse(box.Text, out var v) && v >= min && v <= max && (int)Math.Round(s.Value) != v) s.Value = v;
-            }, min, max, 52);
+            }, min, max, 60);   // 「-180」が切れない幅
             box.LostKeyboardFocus += (_, _) => box.Text = ((int)Math.Round(s.Value)).ToString();
             Ui.AutomationName(box, label);
             s.ValueChanged += (_, _) =>

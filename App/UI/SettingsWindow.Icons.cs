@@ -22,12 +22,12 @@ namespace Novasnap.UI
         /// allowed が false になる変更はしない
         /// </summary>
         private StackPanel IconPicker(string title, IReadOnlyList<string> all, IReadOnlyList<string> defaults, Func<List<string>> get, Action<List<string>> set,
-            Func<string, string> name, Func<string, FrameworkElement> tile, Func<List<string>, bool> allowed, string help)
+            Func<string, string> name, Func<string, FrameworkElement> tile, Func<List<string>, bool> allowed, string help, Func<string, string> describe)
         {
             var shown = new WrapPanel();
             var more = new WrapPanel();
-            var marker = new Rectangle { Width = 3, Height = 56, RadiusX = 1.5, RadiusY = 1.5, Visibility = Visibility.Collapsed };
-            marker.SetResourceReference(Shape.FillProperty, "Accent");
+            var marker = new Rectangle { Width = 3, Height = 56, Visibility = Visibility.Collapsed };
+            marker.SetResourceReference(Shape.FillProperty, "AccentEdge");
             var over = new Canvas { IsHitTestVisible = false };
             over.Children.Add(marker);
             var layers = new Grid { MinHeight = 62 };
@@ -103,7 +103,8 @@ namespace Novasnap.UI
                 var main = new Button
                 {
                     Content = tile(id), Width = 72, Height = 56, Padding = new Thickness(3),
-                    ToolTip = label, Opacity = on ? 1 : 0.7,
+                    // 名前は下に出ているので、ホバーでは何をするかと操作を出す
+                    ToolTip = describe(id) + "\n" + Loc.T(on ? "tip.drag" : "tip.add"), Opacity = on ? 1 : 0.7,
                 };
                 Ui.AutomationName(main, on ? label : label + ": " + Loc.T("panel.add"));
                 var chip = new Grid { Tag = id, Margin = new Thickness(3) };
@@ -113,7 +114,7 @@ namespace Novasnap.UI
                 {
                     var x = new Button
                     {
-                        Content = Glyphs.Make(Glyphs.Close, 8, stroke: 2.4), Width = 17, Height = 17, MinHeight = 0, Padding = new Thickness(0),
+                        Content = Glyphs.Make(Glyphs.Close, 8, stroke: 1.8), Width = 17, Height = 17, MinHeight = 0, Padding = new Thickness(0),
                         HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -5, -5, 0),
                         Focusable = false, ToolTip = Loc.T("panel.remove"),
                     };

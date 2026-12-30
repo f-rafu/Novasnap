@@ -19,8 +19,7 @@ namespace Novasnap.Sys
             "zh-cn" => "Microsoft YaHei UI",
             "zh-tw" => "Microsoft JhengHei UI",
             "ko" => "Malgun Gothic",
-            "ja" => "",
-            _ => "Segoe UI Variable Text, Segoe UI",
+            _ => "",   // 日本語・英語は ThemeManager.DefaultUiFont
         };
 
         private static AppSettings? _tint;
@@ -33,7 +32,9 @@ namespace Novasnap.Sys
         {
             if (_tint is not { } s) return;
             var res = Application.Current.Resources;
-            double hue = ThemeManager.BaseHue + s.AccentHue, k = s.AccentSat / 100.0;
+            double hue = ThemeManager.BaseHue + s.AccentHue;
+            // 黄色あたりの地は、色を混ぜるほど泥の色に寄るので控える
+            double k = s.AccentSat / 100.0 * (1 - 0.5 * Contrast.Warmth(hue));
             void Set(string key, double sat, double light)
             {
                 var brush = new SolidColorBrush(ThemeManager.Hsl(hue, sat * k, light));
@@ -42,30 +43,30 @@ namespace Novasnap.Sys
             }
             if (ThemeManager.IsDark)
             {
-                Set("Bg0", 0.30, 0.115);
-                Set("Bg1", 0.28, 0.150);
-                Set("Bg2", 0.27, 0.195);
-                Set("Bg3", 0.29, 0.255);
-                Set("CanvasBg", 0.24, 0.095);
-                Set("Line", 0.24, 0.240);
-                Set("Line2", 0.26, 0.345);
+                Set("Bg0", 0.20, 0.115);
+                Set("Bg1", 0.19, 0.150);
+                Set("Bg2", 0.18, 0.195);
+                Set("Bg3", 0.20, 0.255);
+                Set("CanvasBg", 0.16, 0.095);
+                Set("Line", 0.17, 0.240);
+                Set("Line2", 0.18, 0.345);
             }
             else
             {
-                Set("Bg0", 0.60, 0.945);
-                Set("Bg1", 0.70, 0.982);
-                Set("Bg2", 0.52, 0.915);
-                Set("Bg3", 0.50, 0.865);
-                Set("CanvasBg", 0.50, 0.930);
-                Set("Line", 0.40, 0.840);
-                Set("Line2", 0.34, 0.720);
+                Set("Bg0", 0.40, 0.945);
+                Set("Bg1", 0.47, 0.982);
+                Set("Bg2", 0.35, 0.915);
+                Set("Bg3", 0.34, 0.865);
+                Set("CanvasBg", 0.33, 0.930);
+                Set("Line", 0.27, 0.840);
+                Set("Line2", 0.23, 0.720);
             }
             res["Bg0Color"] = ((SolidColorBrush)res["Bg0"]).Color;
             Surfaces();
         }
 
         /// <summary>
-        /// 設定画面の箱（CardBg）と上の帯・タブ（BarBg）の地の色。
+        /// 設定画面のまとまり（CardBg）と上の帯・タブ（BarBg）の地の色。まとまりは背景画像がある時だけ地を敷く。
         /// 背景画像がある時は透かして、下の画像が見えるようにする
         /// </summary>
         public static void Surfaces()
@@ -80,7 +81,7 @@ namespace Novasnap.Sys
                 brush.Freeze();
                 res[key] = brush;
             }
-            Set("CardBg", "Bg1", image ? (byte)0xB4 : (byte)0xFF);
+            Set("CardBg", "Bg1", image ? (byte)0xB4 : (byte)0x00);
             Set("BarBg", "Bg0", image ? (byte)0x99 : (byte)0x00);
         }
 
@@ -93,6 +94,41 @@ namespace Novasnap.Sys
                 FontSize = s.FontSize, BaseMode = s.BaseMode, AccentHue = s.AccentHue,
             });
             ThemeManager.OverrideAccent(s.AccentHue, s.AccentSat, s.AccentLight);
+            Ink();
+        }
+
+        /// <summary>
+        /// 地の上に直接描くアクセント色（リンク・縁・印）。黄色などは、そのままだと白い地で読めないので濃くする。
+        /// 塗り（ボタン・スイッチの地）は Accent のまま
+        /// </summary>
+        private static void Ink()
+        {
+            var res = Application.Current.Resources;
+            var accent = ((SolidColorBrush)res["Accent"]).Color;
+            var bg = ((SolidColorBrush)res["Bg2"]).Color;
+            void Set(string key, double ratio)
+            {
+                var (r, g, b) = Contrast.Readable((accent.R, accent.G, accent.B), (bg.R, bg.G, bg.B), ratio);
+                var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+                brush.Freeze();
+                res[key] = brush;
+            }
+            Set("AccentInk", 4.5);    // 字
+            Set("AccentEdge", 2.4);   // 縁・印
+            // 暗い地に黄色を薄く重ねると濁るので、もっと薄くする
+            if (ThemeManager.IsDark && Contrast.Warmth(ThemeManager.BaseHue + (_tint?.AccentHue ?? 0)) > 0.3)
+            {
+                var soft = new SolidColorBrush(Color.FromArgb(0x1C, accent.R, accent.G, accent.B));
+                soft.Freeze();
+                res["AccentSoft"] = soft;
+            }
+        }
+
+        /// <summary>字を画素に合わせて描く（小さい字がにじまないように）。窓ごとに指定する</summary>
+        public static void Crisp(Window w)
+        {
+            TextOptions.SetTextFormattingMode(w, TextFormattingMode.Display);
+            TextOptions.SetTextRenderingMode(w, TextRenderingMode.ClearType);
         }
 
         /// <summary>普通の窓の共通の見た目（背景・文字・タイトルバー・アイコン）。テーマが変われば追いかける</summary>
@@ -104,6 +140,7 @@ namespace Novasnap.Sys
             w.SetResourceReference(Window.FontSizeProperty, "BaseFontSize");
             w.UseLayoutRounding = true;
             w.SnapsToDevicePixels = true;
+            Crisp(w);
             Language(w);
             void Bar()
             {

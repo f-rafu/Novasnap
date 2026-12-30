@@ -6,7 +6,7 @@
                     xmlns:ui="clr-namespace:ScreenDataCalc.UI">
 
     <!-- 原文・訳文の文字（設定で変わる） -->
-    <FontFamily x:Key="TextFont">Yu Gothic UI, Segoe UI, Meiryo UI</FontFamily>
+    <FontFamily x:Key="TextFont">BIZ UDPGothic, Yu Gothic UI, Segoe UI, Meiryo UI</FontFamily>
     <sys:Double x:Key="TextSize">16</sys:Double>
     <sys:Double x:Key="TextSizeS">14</sys:Double>
     <SolidColorBrush x:Key="WarnSoft" Color="#33FFC94D"/>
@@ -15,6 +15,7 @@
     <!-- FontFamily: 決めないと、アイコンのボタンではアイコン用フォントを継いで文字が四角になる -->
     <Style TargetType="ToolTip">
         <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
         <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="HasDropShadow" Value="True"/>
