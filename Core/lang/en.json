@@ -557,5 +557,8 @@
   "update.badSignature": "The signature could not be verified",
   "update.tooLarge": "The file is too large",
   "update.badHost": "Connection to a host that is not allowed: {0}",
-  "update.notes": "See what's new"
+  "update.notes": "See what's new",
+  "history.group": "Release history",
+  "history.1.2.0": "Shortened the update check note and added a link to GitHub\nFixed where the GitHub link points",
+  "history.1.1.0": "First public release"
 }
