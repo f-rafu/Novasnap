@@ -41,23 +41,23 @@ namespace Novasnap.Sys
             }
             if (ThemeManager.IsDark)
             {
-                Set("Bg0", 0.07, 0.115);
-                Set("Bg1", 0.07, 0.150);
-                Set("Bg2", 0.07, 0.195);
-                Set("Bg3", 0.08, 0.255);
-                Set("CanvasBg", 0.06, 0.095);
-                Set("Line", 0.07, 0.240);
-                Set("Line2", 0.08, 0.345);
+                Set("Bg0", 0.20, 0.115);
+                Set("Bg1", 0.19, 0.150);
+                Set("Bg2", 0.18, 0.195);
+                Set("Bg3", 0.20, 0.255);
+                Set("CanvasBg", 0.16, 0.095);
+                Set("Line", 0.17, 0.240);
+                Set("Line2", 0.18, 0.345);
             }
             else
             {
-                Set("Bg0", 0.14, 0.945);
-                Set("Bg1", 0.18, 0.982);
-                Set("Bg2", 0.13, 0.915);
-                Set("Bg3", 0.13, 0.865);
-                Set("CanvasBg", 0.12, 0.930);
-                Set("Line", 0.10, 0.840);
-                Set("Line2", 0.09, 0.720);
+                Set("Bg0", 0.40, 0.945);
+                Set("Bg1", 0.47, 0.982);
+                Set("Bg2", 0.35, 0.915);
+                Set("Bg3", 0.34, 0.865);
+                Set("CanvasBg", 0.33, 0.930);
+                Set("Line", 0.27, 0.840);
+                Set("Line2", 0.23, 0.720);
             }
             res["Bg0Color"] = ((SolidColorBrush)res["Bg0"]).Color;
             Surfaces();
