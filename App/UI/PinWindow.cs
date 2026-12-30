@@ -29,6 +29,7 @@ namespace Novasnap.UI
         /// <summary>影を描くための余白</summary>
         private const double Pad = 10;
         private static readonly List<PinWindow> All = new();
+        public static bool AnyOpen => All.Count > 0;
         /// <summary>
         /// 完全に透明な画素は、マウスが後ろの窓へ素通りする。それを受けるための、目に見えない濃さの地
         /// （不透明度を 20% まで下げても 0 にならない濃さにする）

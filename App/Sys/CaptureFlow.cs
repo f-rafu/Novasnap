@@ -162,7 +162,7 @@ namespace Novasnap.Sys
                 file = p;
                 if (plan.Save) path = p;
             }
-            bool toast = S.Toast;
+            bool toast = S.Toast && plan.Notify;
             bool copyPath = plan.Copy && S.ClipboardKind == "path" && path != null;
             // 保存もしないし通知も出さず、画面にも残さない時は、コピーしないと画像が残らない
             bool lost = path == null && !toast && !plan.Edit && !plan.Pin;
@@ -177,7 +177,8 @@ namespace Novasnap.Sys
             };
             if (toast) Toast.Show(info);
             if (plan.Pin) PinWindow.Open(image, from.Location);
-            if (plan.Edit) EditorWindow.Open(image, path, name, folder);
+            // メニューの「編集」は保存していないので、閉じる時に保存するか聞く
+            if (plan.Edit) EditorWindow.Open(image, path, name, folder, unsaved: chosen == SelectActions.Edit);
             _ = FinishAsync(info, file, copying, toast, commands, plan.Reveal);
         }
 

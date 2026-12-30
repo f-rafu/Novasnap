@@ -51,25 +51,28 @@ public sealed class SelectMenuTests : IDisposable
         var s = new AppSettings { AutoSave = false, CopyToClipboard = false, AfterEdit = true, AfterPin = true, AfterFolder = true };
         // 「保存」は自動で保存がオフでも保存し、編集・参考表示は開かない
         Assert.Equal(new OutputPlan(Save: true, Copy: false, Edit: false, Pin: false, Reveal: true), s.PlanOutput(SelectActions.Save));
-        Assert.Equal(new OutputPlan(Save: false, Copy: false, Edit: true, Pin: false, Reveal: true), s.PlanOutput(SelectActions.Edit));
-        // 「コピー」は設定がオフでもコピーし、保存しない
+        // 「編集」は自動で保存がオンでも先に保存せず、通知も出さない
         s.AutoSave = true;
+        Assert.Equal(new OutputPlan(Save: false, Copy: false, Edit: true, Pin: false, Reveal: false, Notify: false), s.PlanOutput(SelectActions.Edit));
+        // 「コピー」は設定がオフでもコピーし、保存しない
         Assert.Equal(new OutputPlan(Save: false, Copy: true, Edit: false, Pin: false, Reveal: false), s.PlanOutput(SelectActions.Copy));
     }
 
     [Theory]
-    // 範囲の下（右端を揃える）
-    [InlineData(100, 100, 500, 300, 300, 308)]
-    // 下に入らなければ上
-    [InlineData(100, 400, 500, 700, 300, 342)]
-    // 上下とも入らなければ内側の下
-    [InlineData(0, 0, 1280, 720, 1072, 662)]
-    // 左端の小さい範囲でも、画面からはみ出さない
-    [InlineData(0, 100, 20, 120, 8, 128)]
-    // 範囲がこの画面の右と下にはみ出している
-    [InlineData(1000, 500, 2000, 900, 1072, 442)]
-    public void MenuIsPlacedNearTheRange(double left, double top, double right, double bottom, double x, double y)
+    // 右下へ囲んで離した所（右下の角）: すぐ下
+    [InlineData(100, 100, 500, 300, 500, 300, 400, 308)]
+    // 左上へ囲んで離した所（左上の角）: すぐ上
+    [InlineData(100, 100, 500, 300, 100, 100, 8, 42)]
+    // 下の端の近くで離した: 下に入らないので右
+    [InlineData(100, 400, 500, 700, 500, 700, 508, 662)]
+    // 範囲の中をクリック（ウィンドウ）: いちばん近い左の辺の外
+    [InlineData(300, 100, 900, 600, 320, 350, 92, 325)]
+    // 画面いっぱい: 内側のマウスのすぐ下
+    [InlineData(0, 0, 1280, 720, 640, 360, 540, 376)]
+    // 画面いっぱいで下の端の近く: 内側のマウスのすぐ上
+    [InlineData(0, 0, 1280, 720, 1270, 710, 1072, 644)]
+    public void MenuIsPlacedOutsideNearTheMouse(double left, double top, double right, double bottom, double mouseX, double mouseY, double x, double y)
     {
-        Assert.Equal((x, y), MenuPlace.Near(left, top, right, bottom, 200, 50, 1280, 720));
+        Assert.Equal((x, y), MenuPlace.Near(left, top, right, bottom, mouseX, mouseY, 200, 50, 1280, 720));
     }
 }

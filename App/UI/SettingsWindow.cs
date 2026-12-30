@@ -151,6 +151,10 @@ namespace Novasnap.UI
             var g = new DockPanel { LastChildFill = false };
             var name = Ui.Text("Novasnap", "Text", 16, bold: true);
             g.Children.Add(name);
+            var version = Ui.Text(Updater.Current.ToString(3), "Text2", 11.5);
+            version.Margin = new Thickness(8, 3, 0, 0);
+            version.VerticalAlignment = VerticalAlignment.Center;
+            g.Children.Add(version);
 
             var shoot = Ui.Btn("", style: "AccentButton", click: Capture);
             Glyphs.Put(shoot, Glyphs.Rect, Loc.T("settings.capture"));
@@ -266,6 +270,12 @@ namespace Novasnap.UI
         public void ReloadCapture()
         {
             if (_tab == "capture") BuildPage();
+        }
+
+        /// <summary>新しい版を調べ終わった。「一般」を開いていれば作り直す（ダウンロード中はそのまま）</summary>
+        public void ReloadGeneral()
+        {
+            if (_tab == "general" && !Updater.Installing) BuildPage();
         }
 
         private static void Touch() => App.SettingsChanged();

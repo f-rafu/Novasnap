@@ -64,6 +64,7 @@ namespace Novasnap.UI
         private bool _busy;
         /// <summary>ボタン以外を押しているマウスのボタン</summary>
         private MouseButton? _pressed;
+        private Action? _click;
         private TextBlock _title = null!;
         private readonly List<(string Id, Button Button)> _buttons = new();
 
@@ -83,6 +84,15 @@ namespace Novasnap.UI
 
         /// <summary>画像の無い知らせ（結果の一言）</summary>
         public static void Info(string message) => Notice(message, failed: false);
+
+        /// <summary>知らせを左クリックした時にすること（設定の「通知のクリック」の代わり）</summary>
+        public static void Info(string message, Action click)
+        {
+            Notice(message, failed: false);
+            if (_current is not { } toast) return;
+            toast._click = click;
+            toast._card.Cursor = Cursors.Hand;
+        }
 
         private static void Notice(string message, bool failed)
         {
@@ -325,6 +335,13 @@ namespace Novasnap.UI
                 if (_pressed != e.ChangedButton) return;
                 _pressed = null;
                 e.Handled = true;
+                if (_click != null && e.ChangedButton == MouseButton.Left)
+                {
+                    var click = _click;
+                    CloseAll();
+                    click();
+                    return;
+                }
                 Do(e.ChangedButton switch
                 {
                     MouseButton.Left => App.Settings.ToastClick,

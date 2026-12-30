@@ -20,8 +20,8 @@ namespace Novasnap.Model
         public const string Now = "now", Menu = "menu";
     }
 
-    /// <summary>撮った画像をどうするか。Reveal は保存できた時にフォルダを開く</summary>
-    public readonly record struct OutputPlan(bool Save, bool Copy, bool Edit, bool Pin, bool Reveal);
+    /// <summary>撮った画像をどうするか。Reveal は保存できた時にフォルダを開く。Notify は通知を出してよい（通知の設定がオンなら出す）</summary>
+    public readonly record struct OutputPlan(bool Save, bool Copy, bool Edit, bool Pin, bool Reveal, bool Notify = true);
 
     /// <summary>ショートカットキーで始める動作</summary>
     public static class HotkeyActions
@@ -63,6 +63,8 @@ namespace Novasnap.Model
         public bool CloseToTray { get; set; } = true;
         /// <summary>画像の右クリックメニューに「Novasnap」（編集・参考表示）を出す</summary>
         public bool ImageMenu { get; set; } = true;
+        /// <summary>起動時に新しい版があるかを GitHub に問い合わせる</summary>
+        public bool CheckUpdates { get; set; } = true;
 
         // ---- ショートカット ----
         public Hotkey HotkeyCapture { get; set; } = new() { Keys = "PrintScreen" };
@@ -101,7 +103,8 @@ namespace Novasnap.Model
         {
             // メニューで選んだ時は、編集を開く・画面に貼るは選んだ項目で決まる
             SelectActions.Save => new(true, CopyToClipboard, false, false, AfterFolder),
-            SelectActions.Edit => new(AutoSave, CopyToClipboard, true, false, AfterFolder),
+            // 編集は先に保存しない（保存は編集画面で）。開く画面が合図になるので、通知も出さない
+            SelectActions.Edit => new(false, CopyToClipboard, true, false, false, Notify: false),
             SelectActions.Copy => new(false, true, false, false, false),
             _ => new(AutoSave, CopyToClipboard, AfterEdit, AfterPin, AfterFolder),
         };

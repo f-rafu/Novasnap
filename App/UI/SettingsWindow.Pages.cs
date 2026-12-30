@@ -45,6 +45,8 @@ namespace Novasnap.UI
                     reverting = false;
                 }
             });
+            BuildUpdate();
+
             var startup = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             startup.Children.Add(auto);
             startup.Children.Add(Indented(Notes.Of(Loc.T("general.autostartNote"))));
@@ -104,6 +106,74 @@ namespace Novasnap.UI
             Group(Loc.T("about.group"), credit,
                 Buttons(Ui.Btn(Loc.T("about.open"), click: () => Shell.OpenSite(site)),
                     Ui.Btn(Loc.T("about.source"), click: () => Shell.OpenSite(source))));
+        }
+
+        /// <summary>版の表示と更新</summary>
+        private void BuildUpdate()
+        {
+            var version = Ui.Text(Updater.CanInstall || _snapshot ? Updater.Current.ToString(3) : Loc.T("update.dev", Updater.Current.ToString(3)), "Text", 13, num: true);
+            version.VerticalAlignment = VerticalAlignment.Center;
+
+            var status = Wrapped("");
+            status.Margin = new Thickness(0, 0, 0, 8);
+            Button check = null!, install = null!, page = null!;
+            void Show(bool busy = false)
+            {
+                var info = Updater.Available;
+                status.Text = busy ? Loc.T("update.checking") : Updater.State switch
+                {
+                    UpdateState.Latest => Loc.T("update.latest"),
+                    UpdateState.Newer => Loc.T("update.newer", info!.Version.ToString(3)) + (Updater.CanInstall ? "" : "\n" + Loc.T("update.devNote")),
+                    UpdateState.NotPublished => Loc.T("update.none"),
+                    UpdateState.Failed => Loc.T("update.failed", Updater.Error),
+                    _ => "",
+                };
+                status.Visibility = status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+                install.Visibility = info != null && Updater.CanInstall ? Visibility.Visible : Visibility.Collapsed;
+                page.Visibility = info != null && !Updater.CanInstall ? Visibility.Visible : Visibility.Collapsed;
+                check.IsEnabled = install.IsEnabled = !busy && !Updater.Installing;
+            }
+
+            check = Ui.Btn(Loc.T("update.check"), click: async () =>
+            {
+                Show(busy: true);
+                await App.CheckUpdatesAsync();   // 終わるとこの欄は作り直される
+            });
+            install = Ui.Btn(Loc.T("update.install"), style: "AccentButton", click: async () =>
+            {
+                if (Updater.Available is not { } info || Updater.Installing) return;
+                // 閉じると消えるものを先に確かめる
+                if (Application.Current.Windows.OfType<EditorWindow>().Any(e => e.HasUnsaved))
+                {
+                    MessageBox.Show(this, Loc.T("update.unsaved"), "Novasnap", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                if (PinWindow.AnyOpen && MessageBox.Show(this, Loc.T("update.confirmPins"), "Novasnap", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+                    return;
+                check.IsEnabled = install.IsEnabled = false;
+                status.Visibility = Visibility.Visible;
+                status.Text = Loc.T("update.downloading", 0);
+                try
+                {
+                    await Updater.InstallAsync(info, new Progress<int>(p => status.Text = Loc.T("update.downloading", p)));
+                    Updater.Restart();
+                }
+                catch (Exception e)
+                {
+                    App.Log(e);
+                    status.Text = Loc.T("update.installFailed", e.Message);
+                    check.IsEnabled = install.IsEnabled = true;
+                    page.Visibility = Visibility.Visible;   // 手で入れられるように
+                }
+            });
+            page = Ui.Btn(Loc.T("update.page"), click: () => Shell.OpenSite(UpdateRelease.PageUrl));
+            Show();
+
+            Group(Loc.T("update.group"),
+                Fld(Loc.T("update.version"), version),
+                status,
+                Buttons(check, install, page),
+                Sw(Loc.T("update.auto"), S.CheckUpdates, v => { S.CheckUpdates = v; Touch(); }, Loc.T("update.autoNote")));
         }
 
         /// <summary>言語を変えて組み直した後、言語の欄に戻る</summary>

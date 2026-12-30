@@ -58,6 +58,16 @@ namespace Novasnap
                 return;
             }
 
+            // 更新の後の起動: 前の版が終わるのを待ってから常駐する
+            int updated = Array.IndexOf(e.Args, "--updated");
+            if (updated >= 0 && updated + 1 < e.Args.Length && int.TryParse(e.Args[updated + 1], out var previous))
+                try
+                {
+                    using var old = System.Diagnostics.Process.GetProcessById(previous);
+                    old.WaitForExit(20000);
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }   // もう終わっている
+
             _mutex = new Mutex(true, Id + "_SingleInstance", out bool created);
             if (!created)
             {
@@ -94,6 +104,30 @@ namespace Novasnap
             AutoStart.Repair(Environment.ProcessPath!);
             SessionEnding += (_, _) => EndSession();
             if (!e.Args.Contains("--tray")) ShowSettings();
+            UpdateFiles.Clean(AppContext.BaseDirectory);
+            if (updated >= 0) Toast.Info(Loc.T("update.done", Updater.Current.ToString(3)));
+            else if (Settings.CheckUpdates) _ = CheckUpdatesLater();
+        }
+
+        /// <summary>起動の邪魔をしないように少し待って調べ、新しい版があれば知らせる（失敗は黙っておく）</summary>
+        private static async System.Threading.Tasks.Task CheckUpdatesLater()
+        {
+            try
+            {
+                await System.Threading.Tasks.Task.Delay(5000);
+                await CheckUpdatesAsync();
+                if (Updater.Available is { } info)
+                    Toast.Info(Loc.T("update.notice", info.Version.ToString(3)), () => ShowSettings("general"));
+            }
+            catch (Exception e) { Log(e); }
+        }
+
+        /// <summary>新しい版を調べて、通知領域のメニューと開いている設定画面に映す</summary>
+        public static async System.Threading.Tasks.Task CheckUpdatesAsync()
+        {
+            await Updater.CheckAsync();
+            _tray?.Rebuild();
+            _settings?.ReloadGeneral();
         }
 
         /// <summary>

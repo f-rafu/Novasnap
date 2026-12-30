@@ -634,7 +634,7 @@ namespace Novasnap.UI
                 Closed += (_, _) => _o.End(null);
             }
 
-            /// <summary>囲んだ後のメニューを、範囲の近くに出す。最初の項目にフォーカスを置く</summary>
+            /// <summary>囲んだ後のメニューを、範囲の外のマウスの近くに出す。最初の項目にフォーカスを置く</summary>
             public void ShowMenu(PickInfo pick)
             {
                 HideMenu();
@@ -652,7 +652,10 @@ namespace Novasnap.UI
                 _canvas.Children.Add(_choices);
                 _choices.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 Point from = ToLocal(pick.Rect.Left, pick.Rect.Top), to = ToLocal(pick.Rect.Right, pick.Rect.Bottom);
-                var (x, y) = MenuPlace.Near(from.X, from.Y, to.X, to.Y, _choices.DesiredSize.Width, _choices.DesiredSize.Height, ActualWidth, ActualHeight);
+                var cursor = _o.Cursor;
+                var mouse = ToLocal(cursor.X, cursor.Y);
+                var (x, y) = MenuPlace.Near(from.X, from.Y, to.X, to.Y, mouse.X, mouse.Y,
+                    _choices.DesiredSize.Width, _choices.DesiredSize.Height, ActualWidth, ActualHeight);
                 Canvas.SetLeft(_choices, x);
                 Canvas.SetTop(_choices, y);
                 Ui.FadeIn(_choices, 6);

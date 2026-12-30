@@ -14,7 +14,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>Novasnap</Product>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Company>f-rafu</Company>
     <Copyright>Copyright (c) 2026 f-rafu</Copyright>
     <Description>Screenshot tool for Windows</Description>
@@ -47,6 +47,11 @@
     <Page Include="$(SdcDir)Themes\Theme.xaml" Link="Themes\Theme.xaml" />
     <Page Include="$(AtDir)Themes\Extra.xaml" Link="Themes\Extra.xaml" />
     <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+
+  <!-- publish.ps1 が -p:Flavor=full / lite を渡す。アプリの更新が、同じ種類の zip を選ぶのに使う -->
+  <ItemGroup Condition="'$(Flavor)' != ''">
+    <AssemblyMetadata Include="Flavor" Value="$(Flavor)" />
   </ItemGroup>
 
   <ItemGroup>

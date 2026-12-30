@@ -30,9 +30,10 @@ namespace Novasnap.UI
         private Tool _tool = Tool.Pen, _toolBeforeCrop = Tool.Pen;
         private int _selected = -1;
 
-        public static EditorWindow Open(BitmapSource image, string? path, string name, string folder)
+        /// <summary>unsaved はまだどこにも保存していない画像。書き込まなくても、閉じる時に保存するか聞く</summary>
+        public static EditorWindow Open(BitmapSource image, string? path, string name, string folder, bool unsaved = false)
         {
-            var w = new EditorWindow(image, path, name, folder);
+            var w = new EditorWindow(image, path, name, folder, unsaved);
             w.Show();
             w.Activate();
             return w;
@@ -69,7 +70,7 @@ namespace Novasnap.UI
             return w;
         }
 
-        private EditorWindow(BitmapSource image, string? path, string name, string folder)
+        private EditorWindow(BitmapSource image, string? path, string name, string folder, bool unsaved = false)
         {
             if (!image.IsFrozen)
             {
@@ -78,6 +79,7 @@ namespace Novasnap.UI
             }
             (_path, _name, _folder) = (path, name, folder);
             _state = _saved = new State(image, ImmutableList<Annot>.Empty);
+            if (unsaved) _saved = new State(image, ImmutableList<Annot>.Empty);   // 別の実体にして、未保存の扱いにする
 
             Look.Frame(this);
             var work = SystemParameters.WorkArea;
@@ -115,6 +117,8 @@ namespace Novasnap.UI
         }
 
         private bool Dirty => !ReferenceEquals(_state, _saved);
+        /// <summary>保存していない内容がある（更新で閉じる前に確かめる）</summary>
+        public bool HasUnsaved => Dirty;
 
         /// <summary>状態を進める（元に戻せる）</summary>
         private void Push(State next)

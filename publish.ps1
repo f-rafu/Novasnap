@@ -35,7 +35,7 @@ foreach ($lite in $false, $true) {
     $options = @(
         '-c', 'Release', '-r', 'win-x64', '--self-contained', "$(-not $lite)".ToLower(),
         '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true',
-        '-p:DebugType=none', '-p:DebugSymbols=false',
+        '-p:DebugType=none', '-p:DebugSymbols=false', "-p:Flavor=$(if ($lite) { 'lite' } else { 'full' })",
         '-o', $app, '-nologo', '-v', 'minimal')
     if (-not $lite) { $options += '-p:EnableCompressionInSingleFile=true' }
     dotnet publish $project @options

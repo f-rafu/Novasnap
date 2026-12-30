@@ -34,6 +34,12 @@ namespace Novasnap.Sys
                 await CaptureFlow.Start(action);
             }
 
+            // 新しい版がある時だけ、一番上に出す
+            if (Updater.Available is { } info)
+            {
+                menu.Items.Add(Loc.T("update.tray", info.Version.ToString(3)), null, (_, _) => App.ShowSettings("general"));
+                Sep();
+            }
             Add("tray.capture", () => Later(HotkeyActions.Capture));
             Add("tray.full", () => Later(HotkeyActions.Full));
             Sep();

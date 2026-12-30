@@ -19,7 +19,7 @@ namespace Novasnap.UI
 {
     /// <summary>
     /// 見た目の確認用。画面外で開いて PNG に保存して終わる（中身は見本。保存・キーの監視はしない）。
-    /// --snapshot out.png --view settings-general|save|capture|toast|command|quick|pin|look / overlay-rect|window|full|free|snap|pin|menu（menu-window|full|free で撮り方） / toast|toast-custom / editor|editor-text|editor-color|editor-shapes|editor-resize|editor-angle / pin / pin-hover|pin-hover-white / pin-menu / pin-turn|pin-turn-menu /settings-drop / drop / quick|quick-drag
+    /// --snapshot out.png --view settings-general|save|capture|toast|command|quick|pin|look / overlay-rect|window|full|free|snap|pin|menu（menu-window|full|free で撮り方） / toast|toast-custom / editor|editor-text|editor-color|editor-shapes|editor-resize|editor-angle / pin / pin-hover|pin-hover-white / pin-menu / pin-turn|pin-turn-menu /settings-drop / settings-update / drop / quick|quick-drag
     /// pin は --file &lt;画像&gt; でそのファイルを開く（動く GIF は撮る時のコマ）
     /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--bg 背景画像] [--nav top] [--bar bottom|left|right] [--end（設定画面を一番下まで送る）] [--width 窓の幅]
     /// </summary>
@@ -99,6 +99,12 @@ namespace Novasnap.UI
             else
             {
                 if (view is "settings-command" or "settings-toast" or "settings-quick") Commands(s);
+                // settings-update: 新しい版があった時の「一般」
+                if (view == "settings-update")
+                {
+                    Updater.Fake(new Version(Updater.Current.Major, Updater.Current.Minor + 1, 0));
+                    view = "settings-general";
+                }
                 var settings = new SettingsWindow(true);
                 settings.ShowTab(view.Replace("settings-", ""));
                 // settings-drop: 画像をドラッグして重ねた所
