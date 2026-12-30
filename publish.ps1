@@ -1,4 +1,4 @@
-﻿# 配布用の zip を作る。出力は Novasnap\publish\（zip 2 つと SHA256SUMS.txt）
+﻿# 配布用の zip を作る。出力は publish\（zip 2 つと SHA256SUMS.txt）
 #   Novasnap-<版>-win-x64.zip        .NET を同梱（そのまま動く）
 #   Novasnap-<版>-win-x64-lite.zip   .NET 8 Desktop Runtime が必要（小さい）
 $ErrorActionPreference = 'Stop'

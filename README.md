@@ -3,14 +3,14 @@
 
 ## ビルドと起動
 ```powershell
-dotnet build Novasnap/App/Novasnap.csproj -c Release -nologo -v minimal
+dotnet build App/Novasnap.csproj -c Release -nologo -v minimal
 ```
 ```powershell
-Novasnap/App/bin/Release/net8.0-windows10.0.19041.0/Novasnap.exe
+App/bin/Release/net8.0-windows10.0.19041.0/Novasnap.exe
 ```
-配布用の zip（`Novasnap/publish/` に、.NET 同梱版・軽量版 `-lite`・`SHA256SUMS.txt`）:
+配布用の zip（`publish/` に、.NET 同梱版・軽量版 `-lite`・`SHA256SUMS.txt`）:
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File publish.ps1
 ```
 版は `App/Novasnap.csproj` の `Version`。zip に入れる説明とライセンス表記は `release/`、ライセンスは [LICENSE](LICENSE)（MIT）。
 
@@ -21,7 +21,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 
 アプリは一番新しいリリースを見るので、下書き・プレリリースは対象にならない。zip の中の exe の版がタグより古いと、入れ替えを止める。リポジトリが非公開の間は、アプリには「まだ公開されていません」と出る。
 
-テスト: `dotnet test Novasnap/Tests/Novasnap.Tests.csproj`
+テスト: `dotnet test Tests/Novasnap.Tests.csproj`
 
 ## 使い方
 | 操作 | 内容 |
@@ -174,7 +174,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 | `App/Sys/` | 画面の取得・キーのフック・撮影の流れ・コマンドの実行・通知の音・画像の読み込みと保存とコピー・右クリックメニューへの登録・通知領域 |
 | `App/UI/` | 上部メニュー・簡易パネル・通知・参考表示・編集・設定 |
 
-テーマ・画面の部品・文字認識は `ScreenDataCalc/`、自動起動・アイコンの扱いは `AnyTranslate/App/` のファイルをそのまま使う。
+テーマ・画面の部品・文字認識は `Shared/Sdc/`、自動起動・アイコンの扱いは `Shared/At/`（どちらも作者の別のアプリ ScreenDataCalc / AnyTranslate から写したもの）。
 設定は `%AppData%\Novasnap\settings.json`、エラーは同じ場所の `error.log`。
 参考にしたソフトは [CREDITS.md](CREDITS.md)。
 

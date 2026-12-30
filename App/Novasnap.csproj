@@ -21,11 +21,11 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
-    <SdcDir>..\..\ScreenDataCalc\</SdcDir>
-    <AtDir>..\..\AnyTranslate\App\</AtDir>
+    <SdcDir>..\Shared\Sdc\</SdcDir>
+    <AtDir>..\Shared\At\</AtDir>
   </PropertyGroup>
 
-  <!-- テーマ・画面の部品・文字認識・自動起動は SDC / AnyTranslate の部品をそのまま使う（写しを作らない） -->
+  <!-- テーマ・画面の部品・文字認識・自動起動は、作者の別のアプリ（SDC / AnyTranslate）から写した Shared/ を使う -->
   <ItemGroup>
     <Compile Include="$(SdcDir)Core\Native.cs" Link="Sdc\Core\Native.cs" />
     <Compile Include="$(SdcDir)Core\Monitors.cs" Link="Sdc\Core\Monitors.cs" />
