@@ -47,6 +47,8 @@
     <Page Include="$(SdcDir)Themes\Theme.xaml" Link="Themes\Theme.xaml" />
     <Page Include="$(AtDir)Themes\Extra.xaml" Link="Themes\Extra.xaml" />
     <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\logo-dark.png" />
+    <Resource Include="Assets\logo-light.png" />
   </ItemGroup>
 
   <!-- publish.ps1 が -p:Flavor=full / lite を渡す。アプリの更新が、同じ種類の zip を選ぶのに使う -->

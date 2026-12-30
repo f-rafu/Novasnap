@@ -149,11 +149,10 @@ namespace Novasnap.UI
         private Border Header()
         {
             var g = new DockPanel { LastChildFill = false };
-            var name = Ui.Text("Novasnap", "Text", 16, bold: true);
-            g.Children.Add(name);
+            g.Children.Add(new Logo { VerticalAlignment = VerticalAlignment.Center });
             var version = Ui.Text(Updater.Current.ToString(3), "Text2", 11.5);
-            version.Margin = new Thickness(8, 3, 0, 0);
-            version.VerticalAlignment = VerticalAlignment.Center;
+            version.Margin = new Thickness(-12, 0, 0, 0);   // 画像の右の余白を詰める
+            version.VerticalAlignment = VerticalAlignment.Bottom;
             g.Children.Add(version);
 
             var shoot = Ui.Btn("", style: "AccentButton", click: Capture);
