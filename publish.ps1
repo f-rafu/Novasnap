@@ -41,7 +41,9 @@ foreach ($lite in $false, $true) {
     dotnet publish $project @options
     if ($LASTEXITCODE -ne 0) { throw "publish に失敗: $name" }
 
-    Copy-Text (Join-Path $root 'release\README.txt') (Join-Path $app 'README.txt')
+    foreach ($readme in Get-ChildItem (Join-Path $root 'release') -Filter 'README*.txt') {
+        Copy-Text $readme.FullName (Join-Path $app $readme.Name)
+    }
     Copy-Text (Join-Path $root 'LICENSE') (Join-Path $app 'LICENSE.txt')
     Copy-Text (Join-Path $root 'release\THIRD-PARTY-NOTICES.txt') (Join-Path $app 'THIRD-PARTY-NOTICES.txt')
 
