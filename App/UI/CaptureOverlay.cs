@@ -564,6 +564,7 @@ namespace Novasnap.UI
                 Cursor = Cursors.Cross;
                 Look.Language(this);
                 SetResourceReference(FontFamilyProperty, "UiFont");
+                Look.Crisp(this);
                 SetResourceReference(FontSizeProperty, "BaseFontSize");
                 _image = o._shot.Crop(m.Bounds);
 

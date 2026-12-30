@@ -170,6 +170,7 @@ namespace Novasnap.UI
             Topmost = true;
             SizeToContent = SizeToContent.WidthAndHeight;
             SetResourceReference(FontFamilyProperty, "UiFont");
+            Look.Crisp(this);
             SetResourceReference(FontSizeProperty, "BaseFontSize");
             Look.Language(this);
 

@@ -95,6 +95,12 @@ namespace Novasnap.UI
             }, 260);
             language.HorizontalAlignment = HorizontalAlignment.Left;
             language.Tag = "language";
+            language.PreviewMouseWheel += (_, e) =>
+            {
+                if (language.IsDropDownOpen) return;
+                e.Handled = true;   // 欄には渡さず、画面を送る
+                _body.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
+            };
 
             var note = Notes.Of(Loc.T("general.langNote"));
             var open = Ui.Btn(Loc.T("general.openLangDir"), Ui.IcFolder, click: () => Shell.OpenFolder(Storage.LangDir));
@@ -173,7 +179,9 @@ namespace Novasnap.UI
             Show();
 
             var auto = Sw(Loc.T("update.auto"), S.CheckUpdates, v => { S.CheckUpdates = v; Touch(); }, Loc.T("update.autoNote"));
-            auto.Children.Add(Indented(Notes.Link(UpdateRelease.SiteUrl)));
+            var link = Notes.Link(UpdateRelease.SiteUrl);
+            link.Margin = new Thickness(42, 6, 0, 0);   // 注記の字の位置にそろえる
+            auto.Children.Add(link);
 
             Group(Loc.T("update.group"),
                 Fld(Loc.T("update.version"), version),
@@ -323,7 +331,7 @@ namespace Novasnap.UI
                 Fld(Loc.T("capture.fullScope"), scope));
 
             var items = IconPicker(Loc.T("select.items"), SelectActions.All, SelectActions.All, () => S.SelectItems, list => S.SelectItems = list,
-                PanelCatalog.SelectLabel, PanelCatalog.SelectTile, list => list.Count > 0, Loc.T("select.itemsNote"));
+                PanelCatalog.SelectLabel, PanelCatalog.SelectTile, list => list.Count > 0, Loc.T("select.itemsNote"), PanelCatalog.SelectTip);
             Enable(items, S.AfterSelect == AfterSelects.Menu);
             var after = Choice(
                 (Loc.T("select.now"), S.AfterSelect == AfterSelects.Now, () => { S.AfterSelect = AfterSelects.Now; Touch(); Enable(items, false); }),
@@ -339,7 +347,7 @@ namespace Novasnap.UI
                 Fld(Loc.T("panel.position"), position),
                 IconPicker(Loc.T("panel.items"), BarActions.All, BarActions.Defaults, () => S.BarItems, list => { S.BarItems = list; sync(); },
                     id => PanelCatalog.Label(id, quick: false), id => PanelCatalog.Tile(id, quick: false),
-                    list => list.Any(Modes.All.Contains), Loc.T("panel.itemsNote")),
+                    list => list.Any(Modes.All.Contains), Loc.T("panel.itemsNote"), PanelCatalog.BarTip),
                 Sw(Loc.T("panel.labels"), S.BarLabels, v => { S.BarLabels = v; Touch(); sync(); }),
                 Sw(Loc.T("panel.keys"), S.BarKeys, v => { S.BarKeys = v; Touch(); sync(); }),
                 Sw(Loc.T("panel.guides"), S.ShowGuides, v => { S.ShowGuides = v; Touch(); }),

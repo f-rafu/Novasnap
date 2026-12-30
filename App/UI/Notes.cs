@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using Novasnap.Sys;
 using ScreenDataCalc.UI;
 
@@ -20,15 +19,18 @@ namespace Novasnap.UI
             return t;
         }
 
-        /// <summary>説明文の下に置くリンク。押すと既定のブラウザーで開く</summary>
-        public static TextBlock Link(string url)
+        /// <summary>説明文の下に置くリンク（ボタンの形）。押すと既定のブラウザーで開く</summary>
+        public static Button Link(string url)
         {
-            var link = new Hyperlink(new Run(url));
-            link.SetResourceReference(TextElement.ForegroundProperty, "AccentInk");
-            link.Click += (_, _) => Shell.OpenSite(url);
-            var t = Of("");
-            t.Inlines.Add(link);
-            return t;
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(new TextBlock { Text = url, TextDecorations = TextDecorations.Underline, VerticalAlignment = VerticalAlignment.Center });
+            var icon = Glyphs.Make(Glyphs.Open, 12);
+            icon.Margin = new Thickness(8, 0, 0, 0);
+            row.Children.Add(icon);
+            var button = Ui.Btn("", style: "LinkButton", click: () => Shell.OpenSite(url));
+            button.Content = row;
+            Ui.AutomationName(button, url);
+            return button;
         }
     }
 }

@@ -15,6 +15,7 @@
     <!-- FontFamily: 決めないと、アイコンのボタンではアイコン用フォントを継いで文字が四角になる -->
     <Style TargetType="ToolTip">
         <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
         <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
         <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="HasDropShadow" Value="True"/>

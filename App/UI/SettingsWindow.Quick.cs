@@ -37,7 +37,7 @@ namespace Novasnap.UI
             options.Children.Add(SecondsRow(Loc.T("quick.hold"), 200, 1500, S.QuickHoldMs, new AppSettings().QuickHoldMs, v => { S.QuickHoldMs = v; Touch(); }));
             options.Children.Add(Fld(Loc.T("quick.corner"), corner));
             options.Children.Add(IconPicker(Loc.T("quick.items"), all, QuickActions.Defaults, () => S.QuickItems, l => S.QuickItems = l,
-                id => PanelCatalog.Label(id, quick: true), id => PanelCatalog.Tile(id, quick: true), _ => true, Loc.T("quick.itemsNote")));
+                id => PanelCatalog.Label(id, quick: true), id => PanelCatalog.Tile(id, quick: true), _ => true, Loc.T("quick.itemsNote"), PanelCatalog.QuickTip));
             Enable(options, S.QuickPanel);
 
             Indented(key).Margin = new Thickness(42, 0, 0, 12);

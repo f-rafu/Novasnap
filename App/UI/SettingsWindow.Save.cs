@@ -280,7 +280,7 @@ namespace Novasnap.UI
             }
             Group(Loc.T("notify.actions"),
                 IconPicker(Loc.T("notify.buttons"), ToastActions.Buttons.Concat(S.Commands.Select(c => ToastActions.Command(c.Id))).ToList(), ToastActions.DefaultButtons,
-                    () => S.ToastButtons, list => S.ToastButtons = list, PanelCatalog.ToastLabel, PanelCatalog.ToastTile, _ => true, Loc.T("notify.buttonsNote")),
+                    () => S.ToastButtons, list => S.ToastButtons = list, PanelCatalog.ToastLabel, PanelCatalog.ToastTile, _ => true, Loc.T("notify.buttonsNote"), PanelCatalog.ToastTip),
                 Fld(Loc.T("notify.click"), Click(S.ToastClick, v => S.ToastClick = v)),
                 Fld(Loc.T("notify.rightClick"), Click(S.ToastRightClick, v => S.ToastRightClick = v)),
                 Fld(Loc.T("notify.middleClick"), Click(S.ToastMiddleClick, v => S.ToastMiddleClick = v)),

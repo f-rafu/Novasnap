@@ -138,6 +138,35 @@
         <Setter Property="Padding" Value="0"/>
     </Style>
 
+    <!-- 外へ開くリンク。乗せると塗り、押すと沈む -->
+    <Style x:Key="LinkButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource FocusRing}"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{DynamicResource Bg2}" BorderBrush="{DynamicResource Line2}" BorderThickness="1,1,1,2"
+                            CornerRadius="{StaticResource RadiusM}" Padding="10,4" SnapsToDevicePixels="True">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource AccentFg}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="BorderThickness" Value="1,2,1,1"/>
+                            <Setter TargetName="Bd" Property="Padding" Value="10,4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- 左のナビゲーション -->
     <Style x:Key="NavButton" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource Text2}"/>
@@ -433,19 +462,20 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <StackPanel Orientation="Horizontal" Background="Transparent">
-                        <Border x:Name="Track" Width="34" Height="18" CornerRadius="9" Background="{DynamicResource Bg3}"
-                                BorderBrush="{DynamicResource Text3}" BorderThickness="1" VerticalAlignment="Center">
-                            <Ellipse x:Name="Knob" Width="12" Height="12" Fill="{DynamicResource KnobFill}" Stroke="{DynamicResource KnobEdge}"
-                                     StrokeThickness="1" HorizontalAlignment="Left" Margin="2,0,0,0"/>
-                        </Border>
+                        <Grid Width="34" Height="18" VerticalAlignment="Center">
+                            <Rectangle x:Name="Track" RadiusX="8.5" RadiusY="8.5" Fill="{DynamicResource Bg3}"
+                                       Stroke="{DynamicResource Text3}" StrokeThickness="1"/>
+                            <Ellipse x:Name="Knob" VerticalAlignment="Center" Width="12" Height="12" Fill="{DynamicResource KnobFill}" Stroke="{DynamicResource KnobEdge}"
+                                     StrokeThickness="1" HorizontalAlignment="Left" Margin="3,0,0,0"/>
+                        </Grid>
                         <ContentPresenter x:Name="Label" Margin="8,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource Accent}"/>
-                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentEdge}"/>
+                            <Setter TargetName="Track" Property="Fill" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="Track" Property="Stroke" Value="{DynamicResource AccentEdge}"/>
                             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-                            <Setter TargetName="Knob" Property="Margin" Value="0,0,2,0"/>
+                            <Setter TargetName="Knob" Property="Margin" Value="0,0,3,0"/>
                         </Trigger>
                         <Trigger Property="Content" Value="{x:Null}">
                             <Setter TargetName="Label" Property="Margin" Value="0"/>
@@ -496,6 +526,9 @@
             </Setter.Value>
         </Setter>
         <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0"/>
+            </Trigger>
             <Trigger Property="Orientation" Value="Horizontal">
                 <Setter Property="Width" Value="Auto"/>
                 <Setter Property="MinWidth" Value="0"/>
@@ -538,6 +571,7 @@
 
     <Style TargetType="ContextMenu">
         <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
         <Setter Property="HasDropShadow" Value="True"/>
         <Setter Property="Template">
             <Setter.Value>

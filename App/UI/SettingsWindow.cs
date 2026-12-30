@@ -131,7 +131,8 @@ namespace Novasnap.UI
             _scroll = new ScrollViewer
             {
                 Content = _body, Focusable = false,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                // いつも幅を取る（送れないタブだけ中身が広がらないように）
+                VerticalScrollBarVisibility = ScrollBarVisibility.Visible, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             };
             root.Children.Add(_scroll);
             // ドロップの表示は全体の上に重ねる

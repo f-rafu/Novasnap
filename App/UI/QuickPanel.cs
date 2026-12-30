@@ -81,6 +81,7 @@ namespace Novasnap.UI
             UseLayoutRounding = true;
             AllowDrop = true;
             SetResourceReference(FontFamilyProperty, "UiFont");
+            Look.Crisp(this);
             SetResourceReference(FontSizeProperty, "BaseFontSize");
             SetResourceReference(ForegroundProperty, "Text");
             Look.Language(this);

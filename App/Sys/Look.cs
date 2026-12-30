@@ -124,6 +124,13 @@ namespace Novasnap.Sys
             }
         }
 
+        /// <summary>字を画素に合わせて描く（小さい字がにじまないように）。窓ごとに指定する</summary>
+        public static void Crisp(Window w)
+        {
+            TextOptions.SetTextFormattingMode(w, TextFormattingMode.Display);
+            TextOptions.SetTextRenderingMode(w, TextRenderingMode.ClearType);
+        }
+
         /// <summary>普通の窓の共通の見た目（背景・文字・タイトルバー・アイコン）。テーマが変われば追いかける</summary>
         public static void Frame(Window w)
         {
@@ -133,6 +140,7 @@ namespace Novasnap.Sys
             w.SetResourceReference(Window.FontSizeProperty, "BaseFontSize");
             w.UseLayoutRounding = true;
             w.SnapsToDevicePixels = true;
+            Crisp(w);
             Language(w);
             void Bar()
             {

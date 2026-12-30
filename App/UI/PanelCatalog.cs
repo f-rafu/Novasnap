@@ -1,3 +1,4 @@
+﻿using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Novasnap.Model;
@@ -27,6 +28,30 @@ namespace Novasnap.UI
                 _ => Loc.T("mode." + id),
             };
         }
+
+        /// <summary>設定で項目にマウスを乗せた時の、何をするかの説明（上部メニュー）</summary>
+        public static string BarTip(string id) => Loc.T(id switch
+        {
+            BarActions.Snap => "bar.snapTip",
+            BarActions.Pin => "bar.pinTip",
+            BarActions.Hide => "bar.hideTip",
+            BarActions.Folder => "bar.folderTip",
+            BarActions.Settings => "bar.settingsTip",
+            BarActions.Clip => "bar.clipTip",
+            _ => "tip.mode." + id,
+        });
+
+        /// <summary>同じく簡易パネル</summary>
+        public static string QuickTip(string id) =>
+            ToastActions.CommandId(id) != null ? Loc.T("tip.quick.command", Label(id, quick: true))
+            : Loc.T(Modes.All.Contains(id) ? "tip.mode." + id : "tip.quick." + id);
+
+        /// <summary>同じく通知のボタン</summary>
+        public static string ToastTip(string id) =>
+            ToastActions.CommandId(id) != null ? Loc.T("tip.toast.command", ToastLabel(id)) : Loc.T("tip.toast." + id);
+
+        /// <summary>同じく囲んだ後のメニュー</summary>
+        public static string SelectTip(string id) => Loc.T("select." + id + "Tip");
 
         public static FrameworkElement Icon(string id, double size)
         {
