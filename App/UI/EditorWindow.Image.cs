@@ -36,6 +36,7 @@ namespace Novasnap.UI
             Add(menu, "editor.rotateLeft", null, () => Rotate(clockwise: false));
             Add(menu, "editor.flipH", null, () => Flip(horizontal: true));
             Add(menu, "editor.flipV", null, () => Flip(horizontal: false));
+            Add(menu, "editor.rotateAngle", null, AskAngle);
             menu.Items.Add(new Separator());
             var resize = new MenuItem { Header = Loc.T("editor.resize") };
             foreach (var percent in new[] { 25, 50, 75, 150, 200 })
@@ -120,6 +121,26 @@ namespace Novasnap.UI
             double w = _state.Image.PixelWidth, h = _state.Image.PixelHeight;
             var flip = new ScaleTransform(horizontal ? -1 : 1, horizontal ? 1 : -1);
             Transform(flip, p => horizontal ? new Point(w - p.X, p.Y) : new Point(p.X, h - p.Y));
+        }
+
+        /// <summary>角度を指定して回す。90° 刻みは書き込みのまま、それ以外は画像と一体にしてから回す</summary>
+        private void AskAngle()
+        {
+            CommitText();
+            AbortDrag();
+            var flat = AnnotLayer.Compose(_state.Image, _state.Items);
+            var angle = AngleDialog.Ask(this, flat, bake: _state.Items.Count > 0);
+            Activate();
+            _host.Focus();
+            if (angle is not { } a) return;
+            if (a == 90) Rotate(clockwise: true);
+            else if (a == -90) Rotate(clockwise: false);
+            else if (a == 180)
+            {
+                double w = _state.Image.PixelWidth, h = _state.Image.PixelHeight;
+                Transform(new RotateTransform(180), p => new Point(w - p.X, h - p.Y));
+            }
+            else Apply(new State(ImageIo.Turn(flat, new ImageTurn(a, false)), ImmutableList<Annot>.Empty));
         }
 
         private static BitmapSource Turned(BitmapSource image, Transform how)

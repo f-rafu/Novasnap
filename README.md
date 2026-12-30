@@ -88,7 +88,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 - `Ctrl+D` 複製 / `Ctrl+]`・`Ctrl+[` 最前面・最背面 / `Ctrl+V` 画像を貼り付け / 右クリックでメニュー
 - 吹き出しは、指す先を押して、吹き出しを置く所まで引いてから打つ
 - モザイク・ぼかしは元の画像にかかる（線や文字はその上に出る）。保存した画像には、かけた後の画素だけが残る
-- 画像の操作: 画像の挿入・貼り付け、90° 回転、左右/上下の反転、大きさの変更、余白
+- 画像の操作: 画像の挿入・貼り付け、90° 回転、左右/上下の反転、角度を指定して回転、大きさの変更、余白
+- 「角度を指定して回転…」は見本を見ながら -180〜180° を指定する（欄の ↑↓ で 1°、`Shift` で 10°）。90° 刻みでない時は、書き込みを画像と一体にしてから回す（元に戻せる）。外側は透ける
 - 大きさの変更は、割合の一覧か「数値と形式を指定…」（幅・高さ・割合）。形式は なめらか（写真向け）/ くっきり（画素を混ぜない。ドット絵向け）/ 画素の間に隙間（幅と色を指定。透明・黒・白）。隙間を入れる時は、どの画素も同じ大きさになる長さに寄せる
 - 色の欄のスポイトで、画像の中の色を取れる
 - 文字の入力中に下の段を触っても確定しない。画像など、ほかの場所を押すと確定する
@@ -107,6 +108,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 タスクバーと Alt+Tab に出る普通の窓だが、タイトルの帯は無く全面が画像。最小化と閉じるのボタンは、マウスを乗せた時だけ右上に出る。
 ドラッグで移動、ホイールで拡大縮小、`Ctrl`+ホイールで透け具合、`Ctrl`+`M` で最小化、`Esc` で閉じる、右クリックでメニュー（不透明度・常に手前に出す など）。
 設定の「参考表示」の不透明度・枠線と影は、開いている参考表示にもその場で反映する。
+回転・反転は、右クリックの「回転・反転を使う」を入れた間だけ使える。画像の下に帯（左右 90°・左右/上下反転・今の角度・元に戻す・終える）が出て、ホイールが回転（5°、`Shift` で 1°）に変わる。`R`・`Shift`+`R` で 90°、`H`・`V` で反転、`[`・`]` で 1°、`Esc` で終える。終えても向きは残り、コピー・保存・編集も見えている向きになる（向きを変えた GIF の保存は今のコマ）。
 タスクバーのアイコンの右クリックに、開いた画像の「最近使ったもの」は出さない。
 動く GIF は繰り返し動く（画像ファイル、コピーした `.gif` ファイル）。コピー・編集は今のコマ。「名前を付けて保存」は GIF のまま（動くまま）も選べる。
 
@@ -153,5 +155,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 ```powershell
 $env:NOVASNAP_ROOT="$env:TEMP\ns_snap"; Novasnap.exe --snapshot out.png --view settings-general
 ```
-`--view` は `settings-<general|keys|capture|quick|save|command|toast|pin|look>` / `quick`・`quick-drag`（簡易パネルと、画像を重ねた所）/ `overlay-<rect|window|full|free|snap|pin>` / `toast` / `toast-custom`（大きい画像・ボタン多め）/ `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `editor-shapes`（吹き出し・番号・モザイクなど）/ `editor-resize`（大きさを指定する窓）/ `pin`（`--file <画像>` でそのファイル）/ `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）/ `settings-drop`（設定画面に画像を重ねた所）/ `drop`（落とした後の選択の窓）。
+`--view` は `settings-<general|keys|capture|quick|save|command|toast|pin|look>` / `quick`・`quick-drag`（簡易パネルと、画像を重ねた所）/ `overlay-<rect|window|full|free|snap|pin>` / `toast` / `toast-custom`（大きい画像・ボタン多め）/ `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `editor-shapes`（吹き出し・番号・モザイクなど）/ `editor-resize`（大きさを指定する窓）/ `editor-angle`（角度を指定する窓）/ `pin-turn`・`pin-turn-menu`（回転・反転を使っている参考表示とメニュー）/ `pin`（`--file <画像>` でそのファイル）/ `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）/ `settings-drop`（設定画面に画像を重ねた所）/ `drop`（落とした後の選択の窓）。
 ほかに `--lang en` `--light` `--nav top` `--bar bottom` `--end`（設定画面を一番下まで送る） `--width 600`（窓の幅）。

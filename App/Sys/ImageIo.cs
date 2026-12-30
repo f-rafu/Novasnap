@@ -59,6 +59,32 @@ namespace Novasnap.Sys
             return Render(visual, image.PixelWidth, image.PixelHeight);
         }
 
+        /// <summary>左右を返してから回した画像。90° 刻みは画素のまま、それ以外は外側が透けた一回り大きい画像になる</summary>
+        public static BitmapSource Turn(BitmapSource image, ImageTurn turn)
+        {
+            if (turn.IsNone) return image;
+            if (turn.IsRightAngle)
+            {
+                var t = new TransformGroup();
+                if (turn.Flipped) t.Children.Add(new ScaleTransform(-1, 1));
+                t.Children.Add(new RotateTransform(turn.Angle));
+                var turned = new TransformedBitmap(image, t);
+                turned.Freeze();
+                return turned;
+            }
+            var (w, h) = turn.Size(image.PixelWidth, image.PixelHeight);
+            var visual = new DrawingVisual();
+            RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
+            using (var dc = visual.RenderOpen())
+            {
+                dc.PushTransform(new TranslateTransform(w / 2.0, h / 2.0));
+                dc.PushTransform(new RotateTransform(turn.Angle));
+                dc.PushTransform(new ScaleTransform(turn.Flipped ? -1 : 1, 1));
+                dc.DrawImage(image, new Rect(-image.PixelWidth / 2.0, -image.PixelHeight / 2.0, image.PixelWidth, image.PixelHeight));
+            }
+            return Render(visual, w, h);
+        }
+
         public static BitmapSource Render(Visual visual, int width, int height)
         {
             var rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);

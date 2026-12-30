@@ -21,6 +21,7 @@ namespace Novasnap.UI
     /// 参考表示: 撮った画像を画面に貼って置く小さい窓（保存はしない）。
     /// 普通の窓として扱う（タスクバー・Alt+Tab に出る）が、タイトルの帯は無く全面が画像。最小化と閉じるは乗せた時だけ右上に出す。
     /// ドラッグで移動・ホイールで拡大縮小・Ctrl+ホイールで透け具合・Ctrl+M で最小化・Esc で閉じる・右クリックでメニュー。
+    /// 回転・反転は、右クリックで有効にした間だけ（下に操作の帯が出る。ホイールは回転に変わる）。コピー・保存・編集も見えている向きになる。
     /// 動く GIF は繰り返し動かす（コピー・編集は今のコマ）
     /// </summary>
     public sealed class PinWindow : Window
@@ -39,6 +40,13 @@ namespace Novasnap.UI
         private readonly Border _badge;
         /// <summary>右上の最小化・閉じる</summary>
         private readonly Border _caption;
+        /// <summary>回転・反転の帯（有効な間だけ画像の下に出る）</summary>
+        private readonly Border _turnBar;
+        private readonly TextBlock _angle;
+        /// <summary>右クリックで回転・反転を有効にしている</summary>
+        private bool _turning;
+        /// <summary>今の向き。有効を切っても残る</summary>
+        private ImageTurn _turn;
         private double _zoom = 1;
         private bool _offscreen;
         /// <summary>右クリックメニューに、今の値を映す</summary>
@@ -127,6 +135,15 @@ namespace Novasnap.UI
             return new PinWindow(gif?.Image ?? ImageIo.Load(path), null, gif) { _offscreen = true };
         }
 
+        /// <summary>見た目の確認用。回転・反転を有効にして傾けた形</summary>
+        public static PinWindow ForSnapshotTurned(BitmapSource image)
+        {
+            var w = ForSnapshot(image);
+            w.SetTurning(true);
+            w.SetTurn(new ImageTurn(15, false));
+            return w;
+        }
+
         /// <summary>見た目の確認用。開く時と同じように今の値を映したメニュー</summary>
         public ContextMenu MenuForSnapshot()
         {
@@ -161,12 +178,20 @@ namespace Novasnap.UI
             _badge.SetResourceReference(Border.BackgroundProperty, "Bg1");
             _badge.CornerRadius = Ui.Radius("RadiusM");
 
-            var root = new Grid { Margin = new Thickness(Pad) };
-            root.Children.Add(_frame);
-            root.Children.Add(_badge);
+            // 画像の場所（回した時は、傾いた画像が入る四角形）
+            var stage = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+            stage.Children.Add(_frame);
+            stage.Children.Add(_badge);
             _caption = Caption();
-            root.Children.Add(_caption);
+            stage.Children.Add(_caption);
+            _angle = Ui.Text("0°", "Text", 12, num: true);
+            _turnBar = TurnBar();
+            var root = new StackPanel { Margin = new Thickness(Pad) };
+            root.Children.Add(stage);
+            root.Children.Add(_turnBar);
             Content = root;
+            // キー操作が日本語入力に取られないように
+            InputMethod.SetIsInputMethodEnabled(this, false);
             MouseEnter += (_, _) => ShowCaption(true);
             MouseLeave += (_, _) => ShowCaption(false);
             Opacity = s.PinOpacity / 100.0;
@@ -201,6 +226,7 @@ namespace Novasnap.UI
             MouseWheel += (_, e) =>
             {
                 if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) SetOpacity(Opacity + Math.Sign(e.Delta) * 0.1);
+                else if (_turning) SetTurn(_turn.Rotate(Math.Sign(e.Delta) * (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 1 : 5)));
                 else SetZoom(_zoom * (e.Delta > 0 ? 1.1 : 1 / 1.1));
             };
             KeyDown += OnKey;
@@ -212,26 +238,65 @@ namespace Novasnap.UI
         /// </summary>
         private Border Caption()
         {
-            Button Make(string glyph, string key, string hover, Action act)
-            {
-                var style = new Style(typeof(Button), (Style)FindResource("GhostButton"));
-                style.Setters.Add(new Setter(ForegroundProperty, new DynamicResourceExtension("Text")));
-                var over = new Trigger { Property = IsMouseOverProperty, Value = true };
-                over.Setters.Add(new Setter(ForegroundProperty, new DynamicResourceExtension(hover)));
-                style.Triggers.Add(over);
-                var b = new Button { Style = style, Width = 30, Height = 26, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), ToolTip = Loc.T(key), Focusable = false };
-                Glyphs.Put(b, glyph, stroke: 1.8);
-                Ui.AutomationName(b, Loc.T(key));
-                b.Click += (_, _) => act();
-                return b;
-            }
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(Make(Glyphs.Minimize, "pin.minimize", "Text", Minimize));
-            row.Children.Add(Make(Glyphs.Close, "pin.close", "Danger", Close));
+            row.Children.Add(BarButton(Glyphs.Minimize, Loc.T("pin.minimize"), null, "Text", Minimize));
+            row.Children.Add(BarButton(Glyphs.Close, Loc.T("pin.close"), null, "Danger", Close));
+            var box = Box(row);
+            box.Margin = new Thickness(6);
+            box.HorizontalAlignment = HorizontalAlignment.Right;
+            box.VerticalAlignment = VerticalAlignment.Top;
+            box.Opacity = 0;
+            box.IsHitTestVisible = false;
+            return box;
+        }
+
+        /// <summary>左に 90°・右に 90°・左右反転・上下反転・今の角度・元に戻す・終える。続けて押せるように、帯の位置は動かさない</summary>
+        private Border TurnBar()
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            void Add(string glyph, string key, string? gesture, Action act) => row.Children.Add(BarButton(glyph, Loc.T(key), gesture, "Text", act));
+            Add(Glyphs.RotateLeft, "editor.rotateLeft", "Shift+R", () => SetTurn(_turn.Rotate(-90), keepBar: true));
+            Add(Glyphs.RotateRight, "editor.rotateRight", "R", () => SetTurn(_turn.Rotate(90), keepBar: true));
+            Add(Glyphs.FlipH, "editor.flipH", "H", () => SetTurn(_turn.FlipHorizontal(), keepBar: true));
+            Add(Glyphs.FlipV, "editor.flipV", "V", () => SetTurn(_turn.FlipVertical(), keepBar: true));
+            _angle.Width = 50;
+            _angle.TextAlignment = TextAlignment.Center;
+            _angle.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(_angle);
+            Add(Glyphs.Undo, "pin.turnReset", null, () => SetTurn(default, keepBar: true));
+            Add(Glyphs.Check, "pin.turnDone", "Esc", () => SetTurning(false));
+            var box = Box(row);
+            box.Margin = new Thickness(0, 8, 0, 0);
+            box.HorizontalAlignment = HorizontalAlignment.Left;
+            box.Visibility = Visibility.Collapsed;
+            return box;
+        }
+
+        /// <summary>帯の上の小さいボタン。キーボードは別に割り当てがあるので、フォーカスは取らない</summary>
+        private Button BarButton(string glyph, string label, string? gesture, string hover, Action act)
+        {
+            var style = new Style(typeof(Button), (Style)FindResource("GhostButton"));
+            style.Setters.Add(new Setter(ForegroundProperty, new DynamicResourceExtension("Text")));
+            var over = new Trigger { Property = IsMouseOverProperty, Value = true };
+            over.Setters.Add(new Setter(ForegroundProperty, new DynamicResourceExtension(hover)));
+            style.Triggers.Add(over);
+            var b = new Button
+            {
+                Style = style, Width = 30, Height = 26, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), Focusable = false,
+                ToolTip = gesture == null ? label : $"{label}（{gesture}）",
+            };
+            Glyphs.Put(b, glyph, stroke: 1.8);
+            Ui.AutomationName(b, label);
+            b.Click += (_, _) => act();
+            return b;
+        }
+
+        /// <summary>画像の明るさに関係なく読めるように、透けない地と縁と影を持つ箱</summary>
+        private static Border Box(UIElement child)
+        {
             var box = new Border
             {
-                Child = row, Padding = new Thickness(2), Margin = new Thickness(6), BorderThickness = new Thickness(1), Cursor = Cursors.Arrow,
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Opacity = 0, IsHitTestVisible = false,
+                Child = child, Padding = new Thickness(2), BorderThickness = new Thickness(1), Cursor = Cursors.Arrow,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 10, ShadowDepth = 1, Opacity = 0.6 },
             };
             box.SetResourceReference(Border.BackgroundProperty, "Bg1");
@@ -253,8 +318,44 @@ namespace Novasnap.UI
             }
         }
 
-        /// <summary>コピー・編集・保存に渡す画像。動く GIF は今のコマ</summary>
-        private BitmapSource Still() => _gif?.Still() ?? _image;
+        /// <summary>コピー・編集・保存に渡す画像（見えている向き）。動く GIF は今のコマ</summary>
+        private BitmapSource Still() => ImageIo.Turn(_gif?.Still() ?? _image, _turn);
+
+        private void SetTurning(bool on)
+        {
+            _turning = on;
+            _turnBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (!on) return;
+            Ui.FadeIn(_turnBar, 0);
+            Badge(Loc.T("pin.turnHint"));
+        }
+
+        /// <param name="keepBar">帯のボタンで回す時は帯の位置を、ほかは画像の中心を動かさない</param>
+        private void SetTurn(ImageTurn turn, bool keepBar = false)
+        {
+            if (turn == _turn) return;
+            Point Anchor() => keepBar
+                ? _turnBar.TranslatePoint(new Point(0, 0), this)
+                : _frame.TranslatePoint(new Point(_frame.ActualWidth / 2, _frame.ActualHeight / 2), this);
+            bool move = IsLoaded && WindowState == WindowState.Normal;
+            var before = move ? Anchor() : default;
+
+            _turn = turn;
+            var how = new TransformGroup();
+            how.Children.Add(new ScaleTransform(turn.Flipped ? -1 : 1, 1));
+            how.Children.Add(new RotateTransform(turn.Angle));
+            _frame.LayoutTransform = turn.IsNone ? Transform.Identity : how;
+            _angle.Text = $"{turn.Angle:0.##}°";
+            var (w, h) = turn.Size(_image.PixelWidth, _image.PixelHeight);
+            Title = Loc.T("pin.title", w, h);
+            Resize();
+
+            if (!move) return;
+            UpdateLayout();
+            var after = Anchor();
+            Left += before.X - after.X;
+            Top += before.Y - after.Y;
+        }
 
         private void ShowCaption(bool on)
         {
@@ -284,7 +385,9 @@ namespace Novasnap.UI
             var dpi = VisualTreeHelper.GetDpi(this);
             _view.Width = Math.Max(1, _image.PixelWidth * _zoom / dpi.DpiScaleX);
             _view.Height = Math.Max(1, _image.PixelHeight * _zoom / dpi.DpiScaleY);
-            RenderOptions.SetBitmapScalingMode(_view, Math.Abs(_zoom - 1) < 0.001 ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+            // 等倍で 90° 刻みなら画素のまま出せる
+            bool exact = Math.Abs(_zoom - 1) < 0.001 && _turn.IsRightAngle;
+            RenderOptions.SetBitmapScalingMode(_view, exact ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
         }
 
         private void SetZoom(double zoom)
@@ -311,11 +414,19 @@ namespace Novasnap.UI
         private void OnKey(object sender, KeyEventArgs e)
         {
             bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-            int step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 10 : 1;
+            bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+            int step = shift ? 10 : 1;
             var dpi = VisualTreeHelper.GetDpi(this);
             switch (e.Key)
             {
+                // 回転・反転の間の Esc は、窓を閉じずに終える
+                case Key.Escape when _turning: SetTurning(false); break;
                 case Key.Escape: Close(); break;
+                case Key.R when _turning && !ctrl: SetTurn(_turn.Rotate(shift ? -90 : 90)); break;
+                case Key.H when _turning && !ctrl: SetTurn(_turn.FlipHorizontal()); break;
+                case Key.V when _turning && !ctrl: SetTurn(_turn.FlipVertical()); break;
+                case Key.OemOpenBrackets when _turning: SetTurn(_turn.Rotate(-1)); break;
+                case Key.OemCloseBrackets when _turning: SetTurn(_turn.Rotate(1)); break;
                 case Key.C when ctrl: _ = ImageIo.CopyAsync(Still()); break;
                 case Key.S when ctrl: SaveAs(); break;
                 case Key.E when ctrl: Edit(); break;
@@ -361,6 +472,18 @@ namespace Novasnap.UI
             top.IsCheckable = true;
             top.Click += (_, _) => Topmost = top.IsChecked;
             menu.Items.Add(new Separator());
+            var turnMode = Item("pin.turnMode", () => { });
+            turnMode.IsCheckable = true;
+            turnMode.Click += (_, _) => SetTurning(turnMode.IsChecked);
+            var turns = new[]
+            {
+                Item("editor.rotateRight", () => SetTurn(_turn.Rotate(90)), "R"),
+                Item("editor.rotateLeft", () => SetTurn(_turn.Rotate(-90)), "Shift+R"),
+                Item("editor.flipH", () => SetTurn(_turn.FlipHorizontal()), "H"),
+                Item("editor.flipV", () => SetTurn(_turn.FlipVertical()), "V"),
+            };
+            var reset = Item("pin.turnReset", () => SetTurn(default));
+            menu.Items.Add(new Separator());
             Item("pin.minimize", Minimize, "Ctrl+M");
             Item("pin.close", Close, "Esc");
             Item("pin.closeAll", CloseAll);
@@ -373,6 +496,11 @@ namespace Novasnap.UI
                 foreach (var (percent, item) in steps) item.IsChecked = percent == now;
                 opacity.InputGestureText = now + "%";
                 top.IsChecked = Topmost;
+                turnMode.IsChecked = _turning;
+                foreach (var item in turns) item.Visibility = _turning ? Visibility.Visible : Visibility.Collapsed;
+                // 向きを変えたまま無効にした時も、戻せるようにする
+                reset.Visibility = _turning || !_turn.IsNone ? Visibility.Visible : Visibility.Collapsed;
+                reset.IsEnabled = !_turn.IsNone;
             };
             menu.Opened += (_, _) => _syncMenu();
             return menu;
@@ -389,14 +517,16 @@ namespace Novasnap.UI
             var s = App.Settings;
             // 名前を決めている間もコマは進むので、呼んだ時のコマを取っておく
             var still = Still();
+            // 向きを変えた GIF は動くままでは書けないので、今のコマだけ
+            var gif = _turn.IsNone ? _gif : null;
             const string stills = "PNG|*.png|JPEG|*.jpg|BMP|*.bmp";
             var d = new SaveFileDialog
             {
                 Title = Loc.T("dialog.saveImage"),
                 AddToRecent = false,
                 // 動く GIF は、動くまま（GIF）を先頭に出す。他の形は今のコマ
-                Filter = _gif == null ? stills : "GIF|*.gif|" + stills,
-                FilterIndex = _gif != null ? 1 : s.Format == "jpg" ? 2 : s.Format == "bmp" ? 3 : 1,
+                Filter = gif == null ? stills : "GIF|*.gif|" + stills,
+                FilterIndex = gif != null ? 1 : s.Format == "jpg" ? 2 : s.Format == "bmp" ? 3 : 1,
                 FileName = SavePaths.FileName(s.NamePattern, DateTime.Now, null, s.MainFolder),
             };
             var dir = SavePaths.Root(s);
@@ -404,7 +534,7 @@ namespace Novasnap.UI
             if (d.ShowDialog(this) != true) return;
             try
             {
-                if (_gif != null && Path.GetExtension(d.FileName).Equals(".gif", StringComparison.OrdinalIgnoreCase)) File.WriteAllBytes(d.FileName, _gif.Bytes);
+                if (gif != null && Path.GetExtension(d.FileName).Equals(".gif", StringComparison.OrdinalIgnoreCase)) File.WriteAllBytes(d.FileName, gif.Bytes);
                 else ImageIo.Save(still, d.FileName, s.JpegQuality);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)

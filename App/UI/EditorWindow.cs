@@ -41,7 +41,7 @@ namespace Novasnap.UI
         /// <summary>
         /// 見た目の確認用（見本の書き込みを足した窓）。
         /// editor = ペン / editor-text = 書いた文字を「選択」で選んだ所 / editor-color = 図形の道具でカラーパネルを出した所 /
-        /// editor-shapes = 吹き出し・番号・モザイク・ぼかしを置いて、枠を選んだ所 / editor-resize = 大きさを数値と形式で指定する窓
+        /// editor-shapes = 吹き出し・番号・モザイク・ぼかしを置いて、枠を選んだ所 / editor-resize = 大きさを数値と形式で指定する窓 / editor-angle = 角度を指定して回す窓
         /// </summary>
         public static Window ForSnapshot(BitmapSource image, string view)
         {
@@ -50,6 +50,7 @@ namespace Novasnap.UI
                 App.Settings.EditorResizeMode = "gap";
                 return new ResizeDialog(image.PixelWidth, image.PixelHeight) { ShowActivated = false };
             }
+            if (view == "editor-angle") return new AngleDialog(image, bake: true, angle: 15) { ShowActivated = false };
             var w = new EditorWindow(image, null, "Novasnap_20261224_101500", "") { ShowActivated = false };
             if (view == "editor-shapes") w.AddShapeSamples();
             else w.AddSamples();
