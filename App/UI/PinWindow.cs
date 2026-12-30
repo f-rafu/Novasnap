@@ -98,6 +98,7 @@ namespace Novasnap.UI
                 Title = Loc.T("dialog.openImage"),
                 Filter = Loc.T("dialog.images") + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff",
                 InitialDirectory = SavePaths.Root(App.Settings),
+                AddToRecent = false,
             };
             if (d.ShowDialog() == true) OpenOrToast(d.FileName);
         }
@@ -392,6 +393,7 @@ namespace Novasnap.UI
             var d = new SaveFileDialog
             {
                 Title = Loc.T("dialog.saveImage"),
+                AddToRecent = false,
                 // 動く GIF は、動くまま（GIF）を先頭に出す。他の形は今のコマ
                 Filter = _gif == null ? stills : "GIF|*.gif|" + stills,
                 FilterIndex = _gif != null ? 1 : s.Format == "jpg" ? 2 : s.Format == "bmp" ? 3 : 1,

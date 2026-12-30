@@ -72,7 +72,7 @@ namespace Novasnap.UI
 
         private void InsertFile()
         {
-            var dialog = new OpenFileDialog { Title = Loc.T("dialog.openImage"), Filter = Loc.T("dialog.images") + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff" };
+            var dialog = new OpenFileDialog { Title = Loc.T("dialog.openImage"), Filter = Loc.T("dialog.images") + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff", AddToRecent = false };
             bool? picked = dialog.ShowDialog(this);
             Activate();
             _host.Focus();

@@ -40,6 +40,8 @@ namespace Novasnap.UI
         private D.Point? _start;
         private List<D.Point>? _path;
         private bool _closed;
+        /// <summary>上部メニューを隠している（今回の撮影だけ）</summary>
+        private bool _barHidden;
         private NotificationGuard? _guard;
 
         /// <summary>モニターごとの範囲（画面の座標）</summary>
@@ -115,7 +117,7 @@ namespace Novasnap.UI
         }
 
         /// <summary>ほかのアプリが手前でも、キーを受け取れるようにする</summary>
-        private static void ForceForeground(Window w)
+        internal static void ForceForeground(Window w)
         {
             var h = new WindowInteropHelper(w).Handle;
             var front = Native.GetForegroundWindow();
@@ -152,6 +154,22 @@ namespace Novasnap.UI
         {
             _pin = pin;
             Update();
+        }
+
+        private void ToggleBar()
+        {
+            if (_closed) return;
+            _barHidden = !_barHidden;
+            foreach (var p in _panes) p.ShowBar(!_barHidden);
+            // 隠した直後は、まだパネルの上にいる扱いなので、並びが決まってから描き直す
+            _panes.FirstOrDefault()?.Dispatcher.BeginInvoke(new Action(Update), System.Windows.Threading.DispatcherPriority.Input);
+        }
+
+        /// <summary>撮影をやめてから、ほかのことをする（上部メニューの「フォルダ」など）</summary>
+        private void Leave(Action then)
+        {
+            End(null);
+            then();
         }
 
         private void SetSnap(bool on)
@@ -550,6 +568,14 @@ namespace Novasnap.UI
             /// <summary>パネル内のアイコンの線（共通より少し太くして読みやすくする）</summary>
             private const double IconStroke = 1.8;
 
+            public void ShowBar(bool show)
+            {
+                if (_bar == null || show == (_bar.Visibility == Visibility.Visible)) return;
+                _bar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                if (!show) Focus();   // 隠したボタンに残ったフォーカスを戻す
+                else Ui.FadeIn(_bar, 0);
+            }
+
             /// <summary>
             /// パネル用の濃いスタイル: 元の見た目のまま、文字を Text・少し太めにする。
             /// スタイルで当てるので、選択中などのトリガーはそのまま効く
@@ -583,38 +609,15 @@ namespace Novasnap.UI
                     panel.Children.Add(e);
                 }
 
-                int number = 1;
-                foreach (var mode in S.BarModes)
+                // まとまり（撮り方 / 切り替え / ほか）が変わる所に区切りを入れる。中止は常に最後
+                int number = 1, group = -1;
+                foreach (var item in S.BarItems.Append(BarActions.Close))
                 {
-                    var key = mode;
-                    var b = new ToggleButton { MinHeight = 32, MinWidth = 36, ToolTip = $"{Loc.T("mode." + key)}（{number++}）", Style = chip };
-                    Glyphs.Put(b, GlyphOf(key), S.BarLabels ? Loc.T("mode." + key) : null, stroke: IconStroke);
-                    Ui.AutomationName(b, Loc.T("mode." + key));
-                    b.Click += (_, _) => _o.SetMode(key);
-                    _modeButtons[key] = b;
-                    Add(b);
+                    int g = Modes.All.Contains(item) ? 0 : item is BarActions.Snap or BarActions.Pin ? 1 : 2;
+                    if (group >= 0 && g != group) Gap();
+                    group = g;
+                    Add(BarButton(item, Modes.All.Contains(item) ? number++ : 0, chip, ghost));
                 }
-                Gap();
-                _snapButton = new ToggleButton { MinHeight = 32, MinWidth = 36, ToolTip = Loc.T("bar.snapTip"), Style = chip };
-                Glyphs.Put(_snapButton, Glyphs.Snap, S.BarLabels ? Loc.T("bar.snap") : null, stroke: IconStroke);
-                Ui.AutomationName(_snapButton, Loc.T("bar.snap"));
-                ToolTipService.SetShowOnDisabled(_snapButton, true);
-                _snapButton.Click += (_, _) => _o.SetSnap(_snapButton.IsChecked == true);
-                Add(_snapButton);
-                if (S.BarPin)
-                {
-                    _pinButton = new ToggleButton { MinHeight = 32, MinWidth = 36, ToolTip = Loc.T("bar.pinTip"), Style = chip };
-                    Glyphs.Put(_pinButton, Glyphs.Pin, S.BarLabels ? Loc.T("bar.pin") : null, stroke: IconStroke);
-                    Ui.AutomationName(_pinButton, Loc.T("bar.pin"));
-                    _pinButton.Click += (_, _) => _o.SetPin(_pinButton.IsChecked == true);
-                    Add(_pinButton);
-                }
-                Gap();
-                var close = new Button { MinHeight = 32, MinWidth = 36, Padding = new Thickness(6), ToolTip = Loc.T("bar.close"), Style = ghost };
-                Glyphs.Put(close, Glyphs.Close, stroke: IconStroke);
-                Ui.AutomationName(close, Loc.T("bar.close"));
-                close.Click += (_, _) => _o.End(null);
-                Add(close);
 
                 _bar = new Border
                 {
@@ -649,13 +652,76 @@ namespace Novasnap.UI
                 return _bar;
             }
 
-            private static string GlyphOf(string mode) => mode switch
+            /// <summary>上部メニューのボタン 1 つ。number は撮り方の数字キー</summary>
+            private ButtonBase BarButton(string item, int number, Style chip, Style ghost)
             {
-                Modes.Window => Glyphs.Window,
-                Modes.Full => Glyphs.Full,
-                Modes.Free => Glyphs.Free,
-                _ => Glyphs.Rect,
-            };
+                var (glyph, label, tip, key) = item switch
+                {
+                    BarActions.Snap => (Glyphs.Snap, Loc.T("bar.snap"), Loc.T("bar.snapTip"), "S"),
+                    BarActions.Pin => (Glyphs.Pin, Loc.T("bar.pin"), Loc.T("bar.pinTip"), "P / Shift"),
+                    BarActions.Hide => (Glyphs.Hide, Loc.T("bar.hide"), Loc.T("bar.hideTip"), "H"),
+                    BarActions.Folder => (Glyphs.Folder, Loc.T("bar.folder"), Loc.T("bar.folderTip"), ""),
+                    BarActions.Settings => (Glyphs.Settings, Loc.T("bar.settings"), Loc.T("bar.settingsTip"), ""),
+                    BarActions.Clip => (Glyphs.Clipboard, Loc.T("bar.clip"), Loc.T("bar.clipTip"), ""),
+                    BarActions.Close => (Glyphs.Close, "", Loc.T("bar.close"), "Esc"),
+                    _ => (Glyphs.OfMode(item), Loc.T("mode." + item), $"{Loc.T("mode." + item)}（{number}）", number.ToString()),
+                };
+                bool toggle = Modes.All.Contains(item) || item is BarActions.Snap or BarActions.Pin;
+                ButtonBase b = toggle ? new ToggleButton { Style = chip } : new Button { Style = ghost };
+                b.MinWidth = 40;
+                b.MinHeight = S.BarKeys ? 46 : 34;
+                b.Padding = new Thickness(8, 3, 8, 3);
+                b.ToolTip = tip;
+
+                var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 18 };
+                line.Children.Add(Glyphs.Make(glyph, 16, stroke: IconStroke));
+                if (S.BarLabels && label.Length > 0)
+                    line.Children.Add(new TextBlock { Text = label, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+                if (!S.BarKeys) b.Content = line;
+                else
+                {
+                    var stack = new StackPanel();
+                    stack.Children.Add(line);
+                    // キーの無いボタンも同じ高さにして、アイコンの位置を揃える
+                    var hint = new TextBlock
+                    {
+                        Text = key.Length > 0 ? key : " ", FontSize = 9.5, Opacity = 0.65, Margin = new Thickness(0, 3, 0, 0),
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                    };
+                    stack.Children.Add(hint);
+                    b.Content = stack;
+                }
+                Ui.AutomationName(b, label.Length > 0 ? label : tip);
+
+                if (Modes.All.Contains(item))
+                {
+                    _modeButtons[item] = (ToggleButton)b;
+                    b.Click += (_, _) => _o.SetMode(item);
+                }
+                else if (item == BarActions.Snap)
+                {
+                    _snapButton = (ToggleButton)b;
+                    ToolTipService.SetShowOnDisabled(b, true);
+                    b.Click += (_, _) => _o.SetSnap(_snapButton.IsChecked == true);
+                }
+                else if (item == BarActions.Pin)
+                {
+                    _pinButton = (ToggleButton)b;
+                    b.Click += (_, _) => _o.SetPin(_pinButton.IsChecked == true);
+                }
+                else b.Click += (_, _) =>
+                {
+                    switch (item)
+                    {
+                        case BarActions.Hide: _o.ToggleBar(); break;
+                        case BarActions.Folder: _o.Leave(Shell.OpenSaveFolder); break;
+                        case BarActions.Settings: _o.Leave(() => App.ShowSettings()); break;
+                        case BarActions.Clip: _o.Leave(PinWindow.OpenClipboard); break;
+                        default: _o.End(null); break;
+                    }
+                };
+                return b;
+            }
 
             public void SyncBar(string mode, bool pin)
             {
@@ -680,6 +746,7 @@ namespace Novasnap.UI
                 if (n >= 0 && n < S.BarModes.Count) { _o.SetMode(S.BarModes[n]); e.Handled = true; return; }
                 if (key == Key.P) { _o.SetPin(!_o._pin); e.Handled = true; return; }
                 if (key == Key.S) { _o.SetSnap(!S.SnapRect); e.Handled = true; return; }
+                if (key == Key.H) { _o.ToggleBar(); e.Handled = true; return; }
                 if (key is Key.PageUp or Key.PageDown) { _o.Step(key == Key.PageUp ? 1 : -1); e.Handled = true; return; }
                 if (onButton) return;   // パネルのボタンの操作（Enter / Space / 矢印）はそのまま
                 int step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 10 : 1;

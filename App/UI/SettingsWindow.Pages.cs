@@ -223,10 +223,10 @@ namespace Novasnap.UI
                 .Select(p => (Loc.T("pos." + p), S.BarPosition == p, (Action)(() => { S.BarPosition = p; Touch(); }))).ToArray());
             Group(Loc.T("panel.group"),
                 Fld(Loc.T("panel.position"), position),
-                Fld(Loc.T("panel.modes"), OrderList(Modes.All.Select(m => (m, Loc.T("mode." + m))).ToList(),
-                    () => S.BarModes, list => S.BarModes = list, 1, Loc.T("panel.modesNote")), top: true),
+                IconPicker(Loc.T("panel.items"), BarActions.All, BarActions.Defaults, () => S.BarItems, list => S.BarItems = list,
+                    quick: false, list => list.Any(Modes.All.Contains), Loc.T("panel.itemsNote")),
                 Sw(Loc.T("panel.labels"), S.BarLabels, v => { S.BarLabels = v; Touch(); }),
-                Sw(Loc.T("panel.pin"), S.BarPin, v => { S.BarPin = v; Touch(); }),
+                Sw(Loc.T("panel.keys"), S.BarKeys, v => { S.BarKeys = v; Touch(); }),
                 Sw(Loc.T("panel.guides"), S.ShowGuides, v => { S.ShowGuides = v; Touch(); }),
                 Sw(Loc.T("panel.size"), S.ShowSize, v => { S.ShowSize = v; Touch(); }),
                 Sw(Loc.T("panel.magnifier"), S.ShowMagnifier, v => { S.ShowMagnifier = v; Touch(); }),
@@ -239,6 +239,7 @@ namespace Novasnap.UI
                 (Key: "S", Text: Loc.T("guide.snap")),
                 (Key: "P", Text: Loc.T("guide.pin")),
                 (Key: "Shift", Text: Loc.T("guide.shift")),
+                (Key: "H", Text: Loc.T("guide.hide")),
                 (Key: Loc.T("guide.arrowsKey"), Text: Loc.T("guide.arrows")),
                 (Key: "Enter", Text: Loc.T("guide.enter")),
                 (Key: Loc.T("guide.cancelKey"), Text: Loc.T("guide.cancel")),
@@ -255,7 +256,7 @@ namespace Novasnap.UI
         }
 
         /// <summary>
-        /// 出し入れと並べ替えの一覧（撮り方・通知のボタン）。出すものが get の順で先に、出さないものは下に並ぶ。
+        /// 出し入れと並べ替えの一覧（通知のボタン）。出すものが get の順で先に、出さないものは下に並ぶ。
         /// min は残さないといけない数
         /// </summary>
         private static StackPanel OrderList(IReadOnlyList<(string Id, string Label)> all, Func<List<string>> get, Action<List<string>> set, int min, string help)

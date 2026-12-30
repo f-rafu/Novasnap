@@ -16,11 +16,34 @@ namespace Novasnap.Sys
     public static class CaptureFlow
     {
         private static bool _busy;
+        /// <summary>撮影中（範囲を選んでいる間も）</summary>
+        public static bool Busy => _busy;
         /// <summary>書いている途中のファイル。続けて撮った時に同じ名前を取らないように覚えておく</summary>
         private static readonly Dictionary<string, Task> Saving = new(StringComparer.OrdinalIgnoreCase);
         private static Task<bool> _copying = Task.FromResult(true);
 
         private static AppSettings S => App.Settings;
+        /// <summary>長押しを見分ける間、キーを押した瞬間の画面を持っておく</summary>
+        private static (Shot Shot, long At)? _pressed;
+
+        /// <summary>撮影キーを押した瞬間。短く押して離したら、この画面を撮る</summary>
+        public static void Press()
+        {
+            if (_busy) return;
+            try
+            {
+                Toast.CloseAll();
+                _pressed = (ScreenGrab.Take(S.AppNameFrom), Environment.TickCount64);
+            }
+            catch (Exception e)
+            {
+                App.Log(e);   // 離した時に撮り直す
+                _pressed = null;
+            }
+        }
+
+        /// <summary>長押しだった（押した瞬間の画面は使わない）</summary>
+        public static void DropPressed() => _pressed = null;
 
         /// <summary>終了する前に、書いている途中のファイルを待つ</summary>
         public static void WaitForSaves()
@@ -29,10 +52,14 @@ namespace Novasnap.Sys
             catch (AggregateException) { }   // 失敗は撮った側で知らせる
         }
 
-        /// <summary>action は <see cref="HotkeyActions"/> の名前か、コマンドのキー（"cmd:id"）</summary>
-        public static async Task Start(string action)
+        /// <summary>action は <see cref="HotkeyActions"/> の名前か、コマンドのキー（"cmd:id"）。mode は撮り方の指定（簡易パネルから）</summary>
+        public static async Task Start(string action, string? mode = null)
         {
             if (_busy) return;
+            QuickPanel.CloseOpen();
+            // 押した瞬間の画面は、続けて離した時にだけ使う
+            var pressed = action == HotkeyActions.Capture && _pressed is { } p && Environment.TickCount64 - p.At < 5000 ? p.Shot : null;
+            _pressed = null;
             UserCommand? command = null;
             if (ToastActions.CommandId(action) is { } id)
             {
@@ -44,7 +71,7 @@ namespace Novasnap.Sys
             try
             {
                 Toast.CloseAll();
-                var shot = ScreenGrab.Take(S.AppNameFrom);
+                var shot = pressed ?? ScreenGrab.Take(S.AppNameFrom);
                 switch (action)
                 {
                     case HotkeyActions.Full:
@@ -61,7 +88,7 @@ namespace Novasnap.Sys
                             break;
                         }
                     default:
-                        await SelectAsync(shot, action == HotkeyActions.Pin, command);
+                        await SelectAsync(shot, action == HotkeyActions.Pin, command, mode);
                         break;
                 }
             }
@@ -75,10 +102,13 @@ namespace Novasnap.Sys
 
         private static D.Rectangle FullRect(Shot shot) => S.FullScope == "cursor" ? Monitors.Get(0).Bounds : shot.Area;
 
-        private static async Task SelectAsync(Shot shot, bool pin, UserCommand? command)
+        private static async Task SelectAsync(Shot shot, bool pin, UserCommand? command, string? mode)
         {
-            var mode = S.RememberMode ? S.LastMode : S.DefaultMode;
-            if (!S.BarModes.Contains(mode)) mode = S.BarModes[0];
+            if (mode == null)
+            {
+                mode = S.RememberMode ? S.LastMode : S.DefaultMode;
+                if (!S.BarModes.Contains(mode)) mode = S.BarModes[0];
+            }
             var pick = await CaptureOverlay.Pick(shot, mode, pin);
             if (pick == null) return;
             mode = pick.Mode;

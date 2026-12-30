@@ -44,7 +44,23 @@ namespace Novasnap.UI
             Wipe = "M2,3 H11 V8 M2,3 V12 H7 M9.5,13.5 L13.5,9.5 M9.5,9.5 L13.5,13.5",
             Picture = "M2,3 H14 V13 H2 Z M2,11 L6,7 L9,10 L11,8.5 L14,11 M10,5.5 H11.5",
             Command = "M2,4 L6,8 L2,12 M8,12 H14",
-            Dropper = "M10,3 L11.5,1.8 C12.8,0.8 15,3 14.2,4.5 L13,6 M9,4 L12,7 M10,5 L4,11 L3,13 L5,12 L11,6";
+            Dropper = "M10,3 L11.5,1.8 C12.8,0.8 15,3 14.2,4.5 L13,6 M9,4 L12,7 M10,5 L4,11 L3,13 L5,12 L11,6",
+            Folder = "M2,4 H6 L7.5,5.5 H14 V13 H2 Z",
+            Settings = "M2,4 H14 M2,8 H14 M2,12 H14 M5,2.5 V5.5 M10.5,6.5 V9.5 M6,10.5 V13.5",
+            Clipboard = "M5,3 H3 V14 H13 V3 H11 M5,1.8 H11 V4.6 H5 Z",
+            Hide = "M1.5,8 C3,5 5.5,3.5 8,3.5 C10.5,3.5 13,5 14.5,8 C13,11 10.5,12.5 8,12.5 C5.5,12.5 3,11 1.5,8 Z M3,14 L13,2",
+            Camera = "M2,5 H5 L6,3 H10 L11,5 H14 V13 H2 Z M8,6.8 C9.2,6.8 10.2,7.8 10.2,9 C10.2,10.2 9.2,11.2 8,11.2 C6.8,11.2 5.8,10.2 5.8,9 C5.8,7.8 6.8,6.8 8,6.8 Z",
+            Bell = "M4,11 V7 C4,4.8 5.8,3 8,3 C10.2,3 12,4.8 12,7 V11 L13.5,12.5 H2.5 Z M6.5,14.5 H9.5",
+            Next = "M3,8 H13 M9,4 L13,8 L9,12";
+
+        /// <summary>撮り方のアイコン</summary>
+        public static string OfMode(string mode) => mode switch
+        {
+            Model.Modes.Window => Window,
+            Model.Modes.Full => Full,
+            Model.Modes.Free => Free,
+            _ => Rect,
+        };
 
         /// <summary>線の太さ</summary>
         public const double Stroke = 1.4;

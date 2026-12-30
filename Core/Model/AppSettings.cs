@@ -18,6 +18,8 @@ namespace Novasnap.Model
     {
         public const string Capture = "capture", Full = "full", Window = "window", Pin = "pin";
         public static readonly string[] All = { Capture, Full, Window, Pin };
+        /// <summary>撮影キーの長押し（キーの割り当ては持たない）</summary>
+        public const string Panel = "panel";
     }
 
     /// <summary>通知の音。default は Windows の通知音、custom は自分の音声ファイル、ほかは %WINDIR%\Media のファイル名</summary>
@@ -92,20 +94,47 @@ namespace Novasnap.Model
         {
             Commands.RemoveAll(c => c.Id == id);
             CleanToastActions();
+            CleanQuickItems();
         }
 
-        // ---- 撮影中の簡易パネル ----
+        // ---- 撮影中の上部メニュー ----
         /// <summary>top / bottom / left / right</summary>
         public string BarPosition { get; set; } = "top";
-        /// <summary>パネルに出す撮り方（並び順）</summary>
-        public List<string> BarModes { get; set; } = Modes.All.ToList();
+        /// <summary>メニューに出す項目（<see cref="BarActions"/>。並び順）</summary>
+        public List<string> BarItems { get; set; } = BarActions.Defaults.ToList();
+        /// <summary>メニューに出す撮り方（並び順。数字キーの順）</summary>
+        [JsonIgnore] public List<string> BarModes => BarItems.Where(Modes.All.Contains).ToList();
         public bool BarLabels { get; set; } = true;
-        public bool BarPin { get; set; } = true;
+        /// <summary>ボタンの下にショートカットキーを小さく出す</summary>
+        public bool BarKeys { get; set; } = true;
+        /// <summary>前の版の「出す撮り方」と「参考表示のボタンを出す」。読んだら BarItems に引き継いで消す</summary>
+        [JsonPropertyName("BarModes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? OldBarModes { get; set; }
+        [JsonPropertyName("BarPin"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? OldBarPin { get; set; }
         public bool ShowGuides { get; set; } = true;
         public bool ShowSize { get; set; } = true;
         public bool ShowMagnifier { get; set; } = true;
         /// <summary>選んでいない場所を暗くする強さ（%）</summary>
         public int DimPercent { get; set; } = 40;
+
+        // ---- 長押しの簡易パネル ----
+        /// <summary>撮影キーの長押しで、画面の隅に簡易パネルを出す</summary>
+        public bool QuickPanel { get; set; } = true;
+        /// <summary>長押しとみなすまでの時間（ミリ秒）</summary>
+        public int QuickHoldMs { get; set; } = 500;
+        public static readonly string[] Corners = { "tl", "tr", "bl", "br" };
+        public string QuickCorner { get; set; } = "br";
+        /// <summary>簡易パネルに出すボタン（<see cref="QuickActions"/> と "cmd:id"。並び順）</summary>
+        public List<string> QuickItems { get; set; } = QuickActions.Defaults.ToList();
+
+        // ---- 画像のドラッグ＆ドロップ ----
+        /// <summary>split = 落とした位置で編集か参考表示 / ask = 落とした後に選ぶ窓</summary>
+        public string DropStyle { get; set; } = "split";
+        /// <summary>lr = 左右 / tb = 上下</summary>
+        public string DropSplit { get; set; } = "lr";
+        /// <summary>左（上）の側: edit / pin</summary>
+        public string DropFirst { get; set; } = "edit";
+        /// <summary>左（上）の側の広さ（%）</summary>
+        public int DropRatio { get; set; } = 50;
 
         // ---- 保存 ----
         public bool AutoSave { get; set; } = true;
@@ -239,6 +268,25 @@ namespace Novasnap.Model
             EditorGapColor = from.EditorGapColor;
         }
 
+        /// <summary>無くなったコマンドや知らない名前を、簡易パネルのボタンから外す</summary>
+        private void CleanQuickItems() => QuickItems = (QuickItems ?? QuickActions.Defaults.ToList())
+            .Where(a => a != null && (QuickActions.All.Contains(a) || Command(ToastActions.CommandId(a)) != null)).Distinct().ToList();
+
+        /// <summary>上部メニューの項目を直す。撮り方は最低 1 つ残す</summary>
+        private void NormalizeBar()
+        {
+            if (OldBarModes != null || OldBarPin != null)
+            {
+                BarItems = (OldBarModes ?? Modes.All.ToList())
+                    .Append(BarActions.Snap).Concat(OldBarPin == false ? Array.Empty<string>() : new[] { BarActions.Pin })
+                    .Append(BarActions.Hide).ToList();
+                OldBarModes = null;
+                OldBarPin = null;
+            }
+            BarItems = (BarItems ?? BarActions.Defaults.ToList()).Where(BarActions.All.Contains).Distinct().ToList();
+            if (BarModes.Count == 0) BarItems = Modes.All.Concat(BarItems).ToList();
+        }
+
         /// <summary>無くなったコマンドや知らない名前を、通知のボタン・クリックから外す</summary>
         private void CleanToastActions()
         {
@@ -275,8 +323,13 @@ namespace Novasnap.Model
             EditorShapeWidth = System.Math.Clamp(EditorShapeWidth, 1, 30);
             EditorFontSize = System.Math.Clamp(EditorFontSize, 10, 96);
             EditorRecentColors = (EditorRecentColors ?? new()).Where(IsColor).Distinct(StringComparer.OrdinalIgnoreCase).Take(RecentColorCount).ToList();
-            BarModes = (BarModes ?? new()).Where(m => Modes.All.Contains(m)).Distinct().ToList();
-            if (BarModes.Count == 0) BarModes = Modes.All.ToList();
+            NormalizeBar();
+            if (!Corners.Contains(QuickCorner)) QuickCorner = "br";
+            QuickHoldMs = System.Math.Clamp(QuickHoldMs, 200, 1500);
+            if (DropStyle is not ("split" or "ask")) DropStyle = "split";
+            if (DropSplit is not ("lr" or "tb")) DropSplit = "lr";
+            if (DropFirst is not ("edit" or "pin")) DropFirst = "edit";
+            DropRatio = System.Math.Clamp(DropRatio, 20, 80);
             if (!Modes.All.Contains(DefaultMode)) DefaultMode = Modes.Rect;
             if (!Modes.All.Contains(LastMode)) LastMode = Modes.Rect;
             if (Format is not ("png" or "jpg" or "bmp")) Format = "png";
@@ -305,6 +358,7 @@ namespace Novasnap.Model
             Commands = (Commands ?? new()).Where(c => c != null).Select(c => c.Normalize()).ToList();
             foreach (var same in Commands.GroupBy(c => c.Id).SelectMany(g => g.Skip(1)).ToList()) same.Id = UserCommand.NewId();
             CleanToastActions();
+            CleanQuickItems();
             EditorShapeFill = IsColor(EditorShapeFill) ? EditorShapeFill : NoColor;
             EditorTextFill = IsColor(EditorTextFill) ? EditorTextFill : NoColor;
             EditorBalloonFill = IsColor(EditorBalloonFill) ? EditorBalloonFill : "#FFFFFFFF";

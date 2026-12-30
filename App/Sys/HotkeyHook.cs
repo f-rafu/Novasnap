@@ -16,6 +16,8 @@ namespace Novasnap.Sys
     {
         /// <summary>ショートカットが押された（動作の名前。フックのスレッドから呼ばれる。すぐ戻ること）</summary>
         public static event Action<string>? Fired;
+        /// <summary>長押しを見分けるキーを押した瞬間（この時点の画面を止めておく）。別のスレッドから呼ばれる</summary>
+        public static event Action? Pressed;
 
         private static readonly HotkeyMatcher Matcher = new();
         private static readonly object Gate = new();
@@ -24,6 +26,9 @@ namespace Novasnap.Sys
         private static IntPtr _hook;
         private static LowLevelProc? _proc;
         private static Action<string?>? _record;
+        private static Timer? _holdTimer;
+        private static uint _holdVk;
+        private static int _holdMs = 500;
         private static readonly HashSet<uint> _recordSwallowed = new();
 
         public static bool Running => _hook != IntPtr.Zero;
@@ -34,13 +39,18 @@ namespace Novasnap.Sys
             foreach (var action in HotkeyActions.All)
             {
                 var h = s.Of(action);
-                if (KeySpec.TryParse(h.Keys, out var mods, out var vk)) list.Add(new HotkeyBinding(new Chord(mods, vk), action, h.Swallow));
+                if (KeySpec.TryParse(h.Keys, out var mods, out var vk))
+                    list.Add(new HotkeyBinding(new Chord(mods, vk), action, h.Swallow, s.QuickPanel && action == HotkeyActions.Capture));
             }
             // 同じキーなら、撮影のキーが先に当たる
             foreach (var c in s.Commands)
                 if (KeySpec.TryParse(c.Hotkey.Keys, out var mods, out var vk))
                     list.Add(new HotkeyBinding(new Chord(mods, vk), ToastActions.Command(c.Id), c.Hotkey.Swallow));
-            lock (Gate) Matcher.Set(list);
+            lock (Gate)
+            {
+                _holdMs = s.QuickHoldMs;
+                Matcher.Set(list);
+            }
         }
 
         /// <summary>次に押したキーを 1 回だけ受け取る（設定のキー欄用。Esc なら null）。そのキーはどこにも渡さない</summary>
@@ -116,6 +126,12 @@ namespace Novasnap.Sys
                 else if (!down && _recordSwallowed.Remove(vk)) return true;
                 else if (down && _recordSwallowed.Contains(vk)) return true;
                 else v = down ? Matcher.Down(vk, mods, Environment.TickCount64) : Matcher.Up(vk, mods);
+                if (v.Waiting)
+                {
+                    _holdVk = vk;
+                    (_holdTimer ??= new Timer(_ => Held())).Change(_holdMs, Timeout.Infinite);
+                }
+                else if (!down && vk == _holdVk) _holdTimer?.Change(Timeout.Infinite, Timeout.Infinite);
             }
             // Win を押しながらのキーを渡さないと、Win を離した時にスタートメニューが開くので、何もしないキーを挟む
             if (down && (record != null || v.Swallow) && (mods & KeySpec.MOD_WIN) != 0) Mask();
@@ -124,8 +140,17 @@ namespace Novasnap.Sys
                 record(vk == 0x1B && mods == 0 ? null : KeySpec.Format(mods, vk));
                 return true;
             }
+            if (v.Waiting) Pressed?.Invoke();
             if (v.Action != null) Fired?.Invoke(v.Action);
             return v.Swallow;
+        }
+
+        /// <summary>押したまま時間が過ぎた</summary>
+        private static void Held()
+        {
+            bool held;
+            lock (Gate) held = Matcher.Expire(_holdVk);
+            if (held) Fired?.Invoke(HotkeyActions.Panel);
         }
 
         private static uint Mods()

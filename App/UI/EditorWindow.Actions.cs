@@ -127,6 +127,7 @@ namespace Novasnap.UI
             var dialog = new SaveFileDialog
             {
                 Title = Loc.T("dialog.saveImage"),
+                AddToRecent = false,
                 Filter = "PNG|*.png|JPEG|*.jpg;*.jpeg|BMP|*.bmp",
                 // gif・tif など、書けない形で開いた画像は png にする
                 FilterIndex = ext is "jpg" or "jpeg" ? 2 : ext == "bmp" ? 3 : 1,

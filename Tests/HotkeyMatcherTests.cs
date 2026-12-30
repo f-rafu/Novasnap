@@ -23,6 +23,40 @@ public sealed class HotkeyMatcherTests
         return m;
     }
 
+    private static HotkeyMatcher Holding()
+    {
+        var m = new HotkeyMatcher();
+        m.Set(new HotkeyBinding[] { new(new Chord(0, PrtSc), "capture", true, Hold: true) });
+        return m;
+    }
+
+    [Fact]
+    public void ShortPressFiresOnRelease()
+    {
+        var m = Holding();
+        Assert.Equal(new KeyVerdict(null, true, Waiting: true), m.Down(PrtSc, 0, 0));
+        Assert.Equal(Hide, m.Down(PrtSc, 0, 300));   // キーの繰り返し
+        Assert.Equal(new KeyVerdict("capture", true), m.Up(PrtSc, 0));
+        Assert.False(m.Expire(PrtSc));
+    }
+
+    [Fact]
+    public void LongPressFiresNothingOnRelease()
+    {
+        var m = Holding();
+        m.Down(PrtSc, 0, 0);
+        Assert.True(m.Expire(PrtSc));
+        Assert.False(m.Expire(PrtSc));
+        Assert.Equal(Hide, m.Up(PrtSc, 0));
+    }
+
+    [Fact]
+    public void ReleaseWithoutPressFiresAtOnce()
+    {
+        var m = Holding();
+        Assert.Equal(new KeyVerdict("capture", true), m.Up(PrtSc, 0));
+    }
+
     [Fact]
     public void MatchGivesActionAndSwallow()
     {

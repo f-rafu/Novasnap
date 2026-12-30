@@ -22,7 +22,10 @@ public sealed class StorageTests : IDisposable
             NotifySoundFile = @"D:\音\shot.mp3",
             NotifySoundVolume = 35,
             ImageMenu = false,
-            BarModes = new() { Modes.Free, Modes.Rect },
+            BarItems = new() { Modes.Free, BarActions.Hide, Modes.Rect },
+            QuickItems = new() { QuickActions.Folder, Modes.Full },
+            DropStyle = "ask",
+            DropRatio = 35,
             MainFolder = "全体",
             SaveDir = @"D:\画像",
             JpegQuality = 80,
@@ -41,6 +44,9 @@ public sealed class StorageTests : IDisposable
         Assert.Equal((Sounds.Custom, @"D:\音\shot.mp3", 35), (r.NotifySound, r.NotifySoundFile, r.NotifySoundVolume));
         Assert.False(r.ImageMenu);
         Assert.Equal(new[] { Modes.Free, Modes.Rect }, r.BarModes);
+        Assert.Equal(new[] { Modes.Free, BarActions.Hide, Modes.Rect }, r.BarItems);
+        Assert.Equal(new[] { QuickActions.Folder, Modes.Full }, r.QuickItems);
+        Assert.Equal(("ask", 35), (r.DropStyle, r.DropRatio));
         Assert.Equal("全体", r.MainFolder);
         Assert.Equal(@"D:\画像", r.SaveDir);
         Assert.Equal(80, r.JpegQuality);
@@ -49,6 +55,21 @@ public sealed class StorageTests : IDisposable
         Assert.False(r.MonthFolder);
         Assert.False(File.Exists(path + ".tmp"));
         Assert.False(File.Exists(path + ".bak"));
+    }
+
+    [Theory]
+    [InlineData(true, new[] { "free", "rect", "snap", "pin", "hide" })]
+    [InlineData(false, new[] { "free", "rect", "snap", "hide" })]
+    public void OldBarSettingsBecomeItems(bool pin, string[] expected)
+    {
+        var path = _dir.Write("settings.json", $$"""{ "BarModes": [ "free", "rect" ], "BarPin": {{(pin ? "true" : "false")}} }""");
+        var s = Storage.Load(path);
+        Assert.Equal(expected, s.BarItems);
+
+        Storage.Save(s, path);
+        Assert.DoesNotContain("\"BarModes\"", File.ReadAllText(path));
+        Assert.DoesNotContain("\"BarPin\"", File.ReadAllText(path));
+        Assert.Equal(expected, Storage.Load(path).BarItems);
     }
 
     [Fact]
@@ -195,13 +216,18 @@ public sealed class StorageTests : IDisposable
     {
         var s = new AppSettings
         {
-            BarModes = new() { "free", "zzz", "free", "rect" },
+            BarItems = new() { "free", "zzz", "free", "rect" },
+            QuickCorner = "mm", QuickHoldMs = 5, QuickItems = new() { "folder", "cmd:none", "zzz", "folder" },
+            DropStyle = "x", DropSplit = "x", DropFirst = "x", DropRatio = 99,
             DefaultMode = "x", LastMode = "y", Format = "gif", FullScope = "z",
             BarPosition = "middle", ToastPosition = "cc", FolderOrder = "app", NavPosition = "right",
             NamePattern = " ", MonthFormat = "", MainFolder = "  ",
         }.Normalize();
 
         Assert.Equal(new[] { "free", "rect" }, s.BarModes);
+        Assert.Equal(("br", 200), (s.QuickCorner, s.QuickHoldMs));
+        Assert.Equal(new[] { "folder" }, s.QuickItems);
+        Assert.Equal(("split", "lr", "edit", 80), (s.DropStyle, s.DropSplit, s.DropFirst, s.DropRatio));
         Assert.Equal(Modes.Rect, s.DefaultMode);
         Assert.Equal(Modes.Rect, s.LastMode);
         Assert.Equal("png", s.Format);
@@ -213,7 +239,7 @@ public sealed class StorageTests : IDisposable
         Assert.Equal("Novasnap_{date}_{time}", s.NamePattern);
         Assert.Equal("yyyy-MM", s.MonthFormat);
         Assert.Equal("Main", s.MainFolder);
-        Assert.Equal(Modes.All, new AppSettings { BarModes = new() { "zzz" } }.Normalize().BarModes);
+        Assert.Equal(Modes.All, new AppSettings { BarItems = new() { "zzz" } }.Normalize().BarModes);
     }
 
     [Fact]

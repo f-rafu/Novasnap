@@ -49,6 +49,7 @@ namespace Novasnap
                 Snapshot.Run(Path.GetFullPath(e.Args[i + 1]), e.Args);
                 return;
             }
+            RecentFiles.Hide(this);
 
             int file = Array.FindIndex(e.Args, a => a is "--edit" or "--pin");
             if (file >= 0 && file + 1 < e.Args.Length)
@@ -71,7 +72,16 @@ namespace Novasnap
 
             ApplyLanguage();
             _tray = new TrayIcon();
-            HotkeyHook.Fired += action => Dispatcher.BeginInvoke(() => _ = CaptureFlow.Start(action));
+            HotkeyHook.Fired += action => Dispatcher.BeginInvoke(() =>
+            {
+                if (action != HotkeyActions.Panel) _ = CaptureFlow.Start(action);
+                else
+                {
+                    CaptureFlow.DropPressed();
+                    if (!CaptureFlow.Busy) QuickPanel.Toggle();   // 撮影画面の上には重ねない
+                }
+            });
+            HotkeyHook.Pressed += () => Dispatcher.BeginInvoke(CaptureFlow.Press);
             HotkeyHook.Apply(Settings);
             HotkeyHook.Start();
             _ = Sound.Prepare(Settings);
@@ -132,13 +142,18 @@ namespace Novasnap
         }
 
         /// <summary>画像ファイルを編集画面で開く。開けなければ理由を出して null</summary>
-        private static EditorWindow? OpenImage(string path) => LoadImage(path) is { } image
-            ? EditorWindow.Open(image, path, Path.GetFileNameWithoutExtension(path), Path.GetDirectoryName(path) ?? "")
-            : null;
+        private static EditorWindow? OpenImage(string path)
+        {
+            RecentFiles.Clear();
+            return LoadImage(path) is { } image
+                ? EditorWindow.Open(image, path, Path.GetFileNameWithoutExtension(path), Path.GetDirectoryName(path) ?? "")
+                : null;
+        }
 
         /// <summary>画像ファイルを参考表示する。開けなければ理由を出して null</summary>
         private static PinWindow? PinImage(string path)
         {
+            RecentFiles.Clear();
             try { return PinWindow.OpenPath(path); }
             catch (Exception e)
             {
