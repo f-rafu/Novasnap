@@ -29,6 +29,11 @@ namespace Novasnap.UI
         /// <summary>影を描くための余白</summary>
         private const double Pad = 10;
         private static readonly List<PinWindow> All = new();
+        /// <summary>
+        /// 完全に透明な画素は、マウスが後ろの窓へ素通りする。それを受けるための、目に見えない濃さの地
+        /// （不透明度を 20% まで下げても 0 にならない濃さにする）
+        /// </summary>
+        private static readonly Brush Catcher = new SolidColorBrush(Color.FromArgb(5, 128, 128, 128));
 
         private readonly BitmapSource _image;
         /// <summary>動く GIF の時だけ</summary>
@@ -178,8 +183,8 @@ namespace Novasnap.UI
             _badge.SetResourceReference(Border.BackgroundProperty, "Bg1");
             _badge.CornerRadius = Ui.Radius("RadiusM");
 
-            // 画像の場所（回した時は、傾いた画像が入る四角形）
-            var stage = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+            // 画像の場所（回した時は、傾いた画像が入る四角形）。透けた所でも、この中なら乗せた扱いにする
+            var stage = new Grid { HorizontalAlignment = HorizontalAlignment.Left, Background = Catcher };
             stage.Children.Add(_frame);
             stage.Children.Add(_badge);
             _caption = Caption();
