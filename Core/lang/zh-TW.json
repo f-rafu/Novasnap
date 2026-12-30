@@ -510,5 +510,22 @@
   "look.imageClear": "移除",
   "look.imageNone": "未選擇圖片",
   "look.imageOpacity": "不透明度",
-  "look.imageFailed": "無法讀取圖片"
+  "look.imageFailed": "無法讀取圖片",
+  "select.group": "框選後的操作",
+  "select.how": "操作方式",
+  "select.now": "立即擷取",
+  "select.menu": "從選單選擇",
+  "select.note": "「從選單選擇」會在框選後執行你按下的項目\n參考顯示的擷取（Shift・P）和命令快速鍵不顯示選單，直接執行\n全螢幕和目前視窗的快速鍵也不顯示選單",
+  "select.items": "選單項目",
+  "select.itemsNote": "即使關閉了自動儲存，「儲存」也會寫入儲存資料夾",
+  "select.save": "儲存",
+  "select.edit": "編輯",
+  "select.pin": "參考",
+  "select.copy": "複製",
+  "select.saveTip": "儲存到儲存資料夾（S）",
+  "select.editTip": "在編輯器中開啟（E）",
+  "select.pinTip": "不儲存，貼在畫面上檢視（P）",
+  "select.copyTip": "不儲存，複製到剪貼簿（C）",
+  "guide.selectKey": "選單",
+  "guide.select": "框選後的選單：S 儲存、E 編輯、P 參考、C 複製，←→ 和 Enter\n按 Esc、右鍵或點擊範圍外可重新框選"
 }

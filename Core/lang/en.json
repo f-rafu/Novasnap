@@ -510,5 +510,22 @@
   "look.imageClear": "Remove",
   "look.imageNone": "No image selected",
   "look.imageOpacity": "Opacity",
-  "look.imageFailed": "Can't read the image"
+  "look.imageFailed": "Can't read the image",
+  "select.group": "After selecting",
+  "select.how": "Action",
+  "select.now": "Capture right away",
+  "select.menu": "Choose from a menu",
+  "select.note": "\"Choose from a menu\" runs the item you press after selecting\nPinned captures (Shift / P) and command keys run without the menu\nThe full-screen and active-window keys do not show it either",
+  "select.items": "Menu items",
+  "select.itemsNote": "\"Save\" writes to the save folder even when auto save is off",
+  "select.save": "Save",
+  "select.edit": "Edit",
+  "select.pin": "Pin",
+  "select.copy": "Copy",
+  "select.saveTip": "Save to the save folder (S)",
+  "select.editTip": "Open in the editor (E)",
+  "select.pinTip": "Pin to the screen without saving (P)",
+  "select.copyTip": "Copy to the clipboard without saving (C)",
+  "guide.selectKey": "Menu",
+  "guide.select": "In the menu after selecting: S save, E edit, P pin, C copy, ←→ and Enter\nEsc, right click or a press outside to select again"
 }

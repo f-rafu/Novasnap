@@ -13,6 +13,16 @@ namespace Novasnap.Model
         public static readonly string[] All = { Rect, Window, Full, Free };
     }
 
+    /// <summary>範囲を囲んだ後の操作</summary>
+    public static class AfterSelects
+    {
+        /// <summary>now = 囲んだらすぐ撮る / menu = メニューを出して、押した項目を実行する</summary>
+        public const string Now = "now", Menu = "menu";
+    }
+
+    /// <summary>撮った画像をどうするか。Reveal は保存できた時にフォルダを開く</summary>
+    public readonly record struct OutputPlan(bool Save, bool Copy, bool Edit, bool Pin, bool Reveal);
+
     /// <summary>ショートカットキーで始める動作</summary>
     public static class HotkeyActions
     {
@@ -78,6 +88,23 @@ namespace Novasnap.Model
         public string FullScope { get; set; } = "all";
         /// <summary>四角形の撮り方で、画面の中の四角に吸い付く（撮影中のパネルの「スナップ」）</summary>
         public bool SnapRect { get; set; } = true;
+        /// <summary>範囲を囲んだ後の操作（<see cref="AfterSelects"/>）</summary>
+        public string AfterSelect { get; set; } = AfterSelects.Now;
+        /// <summary>囲んだ後のメニューに出す項目（<see cref="SelectActions"/>。並び順）</summary>
+        public List<string> SelectItems { get; set; } = SelectActions.All.ToList();
+
+        /// <summary>
+        /// chosen は囲んだ後のメニューで選んだ項目。null はすぐ撮る（「撮った後にすること」のとおり）。
+        /// 参考表示は保存しないので、ここには来ない
+        /// </summary>
+        public OutputPlan PlanOutput(string? chosen) => chosen switch
+        {
+            // メニューで選んだ時は、編集を開く・画面に貼るは選んだ項目で決まる
+            SelectActions.Save => new(true, CopyToClipboard, false, false, AfterFolder),
+            SelectActions.Edit => new(AutoSave, CopyToClipboard, true, false, AfterFolder),
+            SelectActions.Copy => new(false, true, false, false, false),
+            _ => new(AutoSave, CopyToClipboard, AfterEdit, AfterPin, AfterFolder),
+        };
 
         // ---- 撮った後にすること ----
         /// <summary>CopyToClipboard で置くもの: image = 画像 / path = 保存したファイルのパス</summary>
@@ -353,6 +380,9 @@ namespace Novasnap.Model
             if (!Modes.All.Contains(LastMode)) LastMode = Modes.Rect;
             if (Format is not ("png" or "jpg" or "bmp")) Format = "png";
             if (FullScope is not ("all" or "cursor")) FullScope = "all";
+            if (AfterSelect is not (AfterSelects.Now or AfterSelects.Menu)) AfterSelect = AfterSelects.Now;
+            SelectItems = (SelectItems ?? new()).Where(SelectActions.All.Contains).Distinct().ToList();
+            if (SelectItems.Count == 0) SelectItems = SelectActions.All.ToList();
             // 自分のファイルと「鳴らさない」を選んでいた時だけ引き継ぐ（内蔵の音は無くなった）
             if (CaptureSound is Sounds.Custom or Sounds.None)
             {

@@ -109,7 +109,8 @@ namespace Novasnap.Sys
                 mode = S.RememberMode ? S.LastMode : S.DefaultMode;
                 if (!S.BarModes.Contains(mode)) mode = S.BarModes[0];
             }
-            var pick = await CaptureOverlay.Pick(shot, mode, pin);
+            // コマンドのキーで撮る時は、することが決まっているのでメニューを出さない
+            var pick = await CaptureOverlay.Pick(shot, mode, pin, menu: command == null && S.AfterSelect == AfterSelects.Menu);
             if (pick == null) return;
             mode = pick.Mode;
             if (S.LastMode != mode)
@@ -131,16 +132,17 @@ namespace Novasnap.Sys
                     Modes.Window => pick.App,
                     _ => shot.AppOf(r),
                 };
-                Output(shot, image, app, r, command);
+                Output(shot, image, app, r, command, pick.Action);
             }
         }
 
         /// <summary>
         /// 撮れたらすぐ通知（と音）を出し、保存とコピーは後ろで行う（3840×1088 で合わせて 200〜300ms かかるため）。
-        /// 失敗したら、失敗の通知に差し替える。command はキーで指定されたコマンド
+        /// 失敗したら、失敗の通知に差し替える。command はキーで指定されたコマンド、chosen は囲んだ後のメニューで選んだ項目
         /// </summary>
-        private static void Output(Shot shot, BitmapSource image, string? app, D.Rectangle from, UserCommand? command)
+        private static void Output(Shot shot, BitmapSource image, string? app, D.Rectangle from, UserCommand? command, string? chosen = null)
         {
+            var plan = S.PlanOutput(chosen);
             if (string.IsNullOrWhiteSpace(app)) app = null;
             var folder = SavePaths.Folder(S, shot.Time, app);
             var name = SavePaths.FileName(S.NamePattern, shot.Time, app, S.MainFolder);
@@ -149,23 +151,23 @@ namespace Novasnap.Sys
             string? path = null, file = null;
             var saved = Task.CompletedTask;
             // 保存しない設定でも、コマンドに渡す時は一時ファイルを書く
-            if (S.AutoSave || commands.Count > 0)
+            if (plan.Save || commands.Count > 0)
             {
                 Func<string, bool> taken = x => File.Exists(x) || Saving.ContainsKey(x);
-                var p = S.AutoSave
+                var p = plan.Save
                     ? SavePaths.Unique(folder, name, S.Format, taken)
                     : SavePaths.Unique(CommandRunner.TempDir, name, "png", taken);
                 int quality = S.JpegQuality;
                 saved = Saving[p] = Task.Run(() => ImageIo.Save(image, p, quality));
                 file = p;
-                if (S.AutoSave) path = p;
+                if (plan.Save) path = p;
             }
             bool toast = S.Toast;
-            bool copyPath = S.CopyToClipboard && S.ClipboardKind == "path" && path != null;
+            bool copyPath = plan.Copy && S.ClipboardKind == "path" && path != null;
             // 保存もしないし通知も出さず、画面にも残さない時は、コピーしないと画像が残らない
-            bool lost = path == null && !toast && !S.AfterEdit && !S.AfterPin;
+            bool lost = path == null && !toast && !plan.Edit && !plan.Pin;
             var copying = copyPath ? CopyInOrder(() => ClipboardIo.SetAsync(path!))
-                : S.CopyToClipboard || lost ? CopyInOrder(() => ImageIo.CopyAsync(image))
+                : plan.Copy || lost ? CopyInOrder(() => ImageIo.CopyAsync(image))
                 : null;
             var info = new ToastInfo(image, path, name, folder, app ?? S.MainFolder, from)
             {
@@ -174,9 +176,9 @@ namespace Novasnap.Sys
                 Saved = saved,
             };
             if (toast) Toast.Show(info);
-            if (S.AfterPin) PinWindow.Open(image, from.Location);
-            if (S.AfterEdit) EditorWindow.Open(image, path, name, folder);
-            _ = FinishAsync(info, file, copying, toast, commands, S.AfterFolder);
+            if (plan.Pin) PinWindow.Open(image, from.Location);
+            if (plan.Edit) EditorWindow.Open(image, path, name, folder);
+            _ = FinishAsync(info, file, copying, toast, commands, plan.Reveal);
         }
 
         private static async Task FinishAsync(ToastInfo info, string? file, Task<bool>? copying, bool toast, List<UserCommand> commands, bool reveal)

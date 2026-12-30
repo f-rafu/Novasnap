@@ -19,11 +19,16 @@ using D = System.Drawing;
 namespace Novasnap.UI
 {
     /// <summary>囲んだ結果</summary>
-    public sealed record PickInfo(string Mode, D.Rectangle Rect, D.Point[]? Path, string? App, bool Pin);
+    public sealed record PickInfo(string Mode, D.Rectangle Rect, D.Point[]? Path, string? App, bool Pin)
+    {
+        /// <summary>囲んだ後のメニューで選んだ項目（<see cref="SelectActions"/>）。すぐ撮った時は null</summary>
+        public string? Action { get; init; }
+    }
 
     /// <summary>
     /// 止めた画面の上で範囲を選ぶ。モニターごとに 1 枚ずつ出し、位置は画面の物理ピクセルで扱う。
-    /// 簡易パネルは、キーを押した時にカーソルがあった画面に出す
+    /// 簡易パネルは、キーを押した時にカーソルがあった画面に出す。
+    /// 操作方法が「メニューで選ぶ」なら、囲んだ後に範囲の近くへメニューを出して、押すまで撮影を終えない
     /// </summary>
     public sealed class CaptureOverlay
     {
@@ -42,6 +47,10 @@ namespace Novasnap.UI
         private bool _closed;
         /// <summary>上部メニューを隠している（今回の撮影だけ）</summary>
         private bool _barHidden;
+        /// <summary>囲んだ後にメニューを出す（すぐ撮らない）</summary>
+        private bool _menu;
+        /// <summary>メニューを出して、選ばれるのを待っている範囲</summary>
+        private PickInfo? _pending;
         private NotificationGuard? _guard;
 
         /// <summary>モニターごとの範囲（画面の座標）</summary>
@@ -78,9 +87,9 @@ namespace Novasnap.UI
         /// <summary>参考表示にするか。Shift を押している間は、切り替えに関係なく参考表示</summary>
         private bool Pinned => _pin || _fakeCursor == null && (Native.GetAsyncKeyState(0x10 /* VK_SHIFT */) & 0x8000) != 0;
 
-        public static Task<PickInfo?> Pick(Shot shot, string mode, bool pin)
+        public static Task<PickInfo?> Pick(Shot shot, string mode, bool pin, bool menu)
         {
-            var o = new CaptureOverlay(shot, mode, pin);
+            var o = new CaptureOverlay(shot, mode, pin) { _menu = menu };
             var monitors = Monitors.All();
             o._screens = monitors.Select(m => m.Bounds).ToList();
             var c = o.Cursor;
@@ -100,9 +109,9 @@ namespace Novasnap.UI
         }
 
         /// <summary>見た目の確認用。指定の位置に 1 枚だけ出し、選んでいる途中の形にする</summary>
-        public static Window ForSnapshot(Shot shot, MonitorInfo monitor, string mode, D.Point start, D.Point cursor, bool snap = false, bool pin = false)
+        public static Window ForSnapshot(Shot shot, MonitorInfo monitor, string mode, D.Point start, D.Point cursor, bool snap = false, bool pin = false, bool menu = false)
         {
-            var o = new CaptureOverlay(shot, mode, pin) { _fakeCursor = cursor, _screens = new List<D.Rectangle> { monitor.Bounds } };
+            var o = new CaptureOverlay(shot, mode, pin) { _fakeCursor = cursor, _screens = new List<D.Rectangle> { monitor.Bounds }, _menu = menu };
             var pane = new Pane(o, monitor, true) { ShowActivated = false };
             o._panes.Add(pane);
             // snap: 選び始める前の、四角に吸い付いた所
@@ -112,7 +121,15 @@ namespace Novasnap.UI
                 o._path = Enumerable.Range(0, 60).Select(i => new D.Point(
                     (start.X + cursor.X) / 2 + (int)(Math.Cos(i / 59.0 * 5.6) * (cursor.X - start.X) / 2),
                     (start.Y + cursor.Y) / 2 + (int)(Math.Sin(i / 59.0 * 5.6) * (cursor.Y - start.Y) / 2))).ToList();
-            pane.ContentRendered += (_, _) => o.Update();
+            pane.ContentRendered += (_, _) =>
+            {
+                o.Update();
+                // menu: 囲み終わって、メニューを出した所
+                if (!menu) return;
+                if (mode == Modes.Free) o.FinishPath();
+                else if (mode == Modes.Rect) o.FinishRect(cursor);
+                else o.Down();
+            };
             return pane;
         }
 
@@ -144,6 +161,7 @@ namespace Novasnap.UI
         private void SetMode(string mode)
         {
             if (_closed) return;
+            if (_pending != null) Retry();
             _mode = mode;
             _start = null;
             _path = null;
@@ -186,6 +204,8 @@ namespace Novasnap.UI
         private void Down()
         {
             if (_closed) return;
+            // メニューの外を押したら、選び直しを始める
+            if (_pending != null) Retry();
             var c = Cursor;
             switch (_mode)
             {
@@ -209,7 +229,7 @@ namespace Novasnap.UI
 
         private void Up()
         {
-            if (_closed) return;
+            if (_closed || _pending != null) return;
             if (_mode == Modes.Rect && _start is { } s)
             {
                 var c = Cursor;
@@ -244,7 +264,8 @@ namespace Novasnap.UI
         /// <summary>選び途中なら取り消し、そうでなければやめる</summary>
         private void Back()
         {
-            if (_start != null || _path != null)
+            if (_pending != null) Retry();
+            else if (_start != null || _path != null)
             {
                 _start = null;
                 _path = null;
@@ -255,6 +276,7 @@ namespace Novasnap.UI
 
         private void Moved()
         {
+            if (_pending != null) return;
             if (_path != null && _path[^1] != Cursor) _path.Add(Cursor);
             Update();
         }
@@ -352,7 +374,7 @@ namespace Novasnap.UI
         /// <summary>入れ子の四角を広げる（正）・狭める（負）</summary>
         private void Step(int steps)
         {
-            if (_closed || _start != null || _panes.Any(p => p.OverBar)) return;
+            if (_closed || _pending != null || _start != null || _panes.Any(p => p.OverBar)) return;
             var c = Cursor;
             if (Hit(c) == null) return;
             _level = Math.Clamp(_level + steps, 0, Around(c).Count - 1);
@@ -378,7 +400,7 @@ namespace Novasnap.UI
                 Update();
                 return;
             }
-            End(new PickInfo(_mode, r, path.ToArray(), null, Pinned));
+            Take(new PickInfo(_mode, r, path.ToArray(), null, Pinned));
         }
 
         /// <summary>点がある画面の範囲（画面の座標）</summary>
@@ -402,10 +424,48 @@ namespace Novasnap.UI
         private void FinishWindow(D.Point c)
         {
             var (r, app) = WindowUnder(c);
-            End(new PickInfo(_mode, r, null, app, Pinned));
+            Take(new PickInfo(_mode, r, null, app, Pinned));
         }
 
-        private void Finish(D.Rectangle r) => End(new PickInfo(_mode, r, null, null, Pinned));
+        private void Finish(D.Rectangle r) => Take(new PickInfo(_mode, r, null, null, Pinned));
+
+        // =====================================================================
+        // 囲んだ後のメニュー
+        // =====================================================================
+
+        /// <summary>範囲が決まった。参考表示はすぐ、メニューの操作方法ならメニューで選んでもらう</summary>
+        private void Take(PickInfo pick)
+        {
+            if (!_menu || pick.Pin) { End(pick); return; }
+            _pending = pick;
+            _start = null;
+            _path = null;
+            foreach (var p in _panes) p.ShowBar(false);
+            Update();
+            // メニューは、囲み終えた所の画面に出す
+            var c = Cursor;
+            (_panes.FirstOrDefault(p => p.Monitor.Bounds.Contains(c)) ?? _panes.First(p => p.Home)).ShowMenu(pick);
+        }
+
+        /// <summary>メニューを閉じて、範囲を選び直す</summary>
+        private void Retry()
+        {
+            _pending = null;
+            _start = null;
+            _path = null;
+            foreach (var p in _panes)
+            {
+                p.HideMenu();
+                p.ShowBar(!_barHidden);
+            }
+            Update();
+        }
+
+        private void Choose(string action)
+        {
+            if (_pending is not { } pick) return;
+            End(action == SelectActions.Close ? null : pick with { Action = action, Pin = action == SelectActions.Pin });
+        }
 
         private void End(PickInfo? result)
         {
@@ -421,6 +481,14 @@ namespace Novasnap.UI
         {
             if (_closed) return;
             var c = Cursor;
+            // メニューを出している間は、囲んだ範囲のまま（十字線・座標は出さない）
+            if (_pending is { } m)
+            {
+                // 自由な形は、始点につないで閉じた形で見せる
+                var outline = m.Path?.Append(m.Path[0]).ToList();
+                foreach (var p in _panes) p.Draw(c, outline == null ? m.Rect : null, outline, m.App, "", m.Mode, false, false);
+                return;
+            }
             bool overBar = _panes.Any(p => p.OverBar);
             D.Rectangle? focus = null;
             string? tag = null;
@@ -480,6 +548,7 @@ namespace Novasnap.UI
             private readonly Canvas _canvas = new();
 
             private Border? _bar;
+            private Border? _choices;
             private readonly Dictionary<string, ToggleButton> _modeButtons = new();
             private ToggleButton? _pinButton, _snapButton;
             private readonly System.Windows.Media.Imaging.BitmapSource? _image;
@@ -563,6 +632,40 @@ namespace Novasnap.UI
                 SizeChanged += (_, _) => _o.Update();
                 // 窓を閉じる操作（Alt+F4）でも、撮影をやめた扱いにする
                 Closed += (_, _) => _o.End(null);
+            }
+
+            /// <summary>囲んだ後のメニューを、範囲の近くに出す。最初の項目にフォーカスを置く</summary>
+            public void ShowMenu(PickInfo pick)
+            {
+                HideMenu();
+                var buttons = new List<ButtonBase>();
+                var size = S.ShowSize ? $"{pick.Rect.Width} × {pick.Rect.Height}" : null;
+                _choices = BarView.Choices(S.SelectItems, size, (item, b) =>
+                {
+                    buttons.Add(b);
+                    b.Click += (_, _) => _o.Choose(item);
+                });
+                _choices.Cursor = Cursors.Arrow;
+                // メニューの上の操作は、範囲選びにしない
+                _choices.MouseLeftButtonDown += (_, e) => e.Handled = true;
+                _choices.MouseLeftButtonUp += (_, e) => e.Handled = true;
+                _canvas.Children.Add(_choices);
+                _choices.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                Point from = ToLocal(pick.Rect.Left, pick.Rect.Top), to = ToLocal(pick.Rect.Right, pick.Rect.Bottom);
+                var (x, y) = MenuPlace.Near(from.X, from.Y, to.X, to.Y, _choices.DesiredSize.Width, _choices.DesiredSize.Height, ActualWidth, ActualHeight);
+                Canvas.SetLeft(_choices, x);
+                Canvas.SetTop(_choices, y);
+                Ui.FadeIn(_choices, 6);
+                if (ShowActivated && !IsActive) ForceForeground(this);
+                Keyboard.Focus(buttons[0]);
+            }
+
+            public void HideMenu()
+            {
+                if (_choices == null) return;
+                _canvas.Children.Remove(_choices);
+                _choices = null;
+                Focus();
             }
 
             public void ShowBar(bool show)
@@ -652,6 +755,14 @@ namespace Novasnap.UI
                 var key = e.Key == Key.System ? e.SystemKey : e.Key;
                 if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift) { _o.Update(); return; }
                 if (key == Key.Escape) { _o.Back(); e.Handled = true; return; }
+                if (_o._pending != null)
+                {
+                    // Enter で囲んだまま押し続けても、続けて決まらないように
+                    if (e.IsRepeat && key is Key.Enter or Key.Space) { e.Handled = true; return; }
+                    var action = key switch { Key.S => SelectActions.Save, Key.E => SelectActions.Edit, Key.P => SelectActions.Pin, Key.C => SelectActions.Copy, _ => null };
+                    if (action != null && S.SelectItems.Contains(action)) { _o.Choose(action); e.Handled = true; }
+                    return;   // 矢印・Tab・Enter はボタンの操作
+                }
                 int n = key is >= Key.D1 and <= Key.D9 ? key - Key.D1 : key is >= Key.NumPad1 and <= Key.NumPad9 ? key - Key.NumPad1 : -1;
                 if (n >= 0 && n < S.BarModes.Count) { _o.SetMode(S.BarModes[n]); e.Handled = true; return; }
                 if (key == Key.P) { _o.SetPin(!_o._pin); e.Handled = true; return; }

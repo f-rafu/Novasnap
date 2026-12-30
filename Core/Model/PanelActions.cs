@@ -10,6 +10,15 @@ namespace Novasnap.Model
         public static readonly string[] Defaults = { Modes.Rect, Modes.Window, Modes.Full, Modes.Free, Snap, Pin, Hide };
     }
 
+    /// <summary>囲んだ後のメニューに並べられる項目。中止のボタンは常に最後に出る</summary>
+    public static class SelectActions
+    {
+        public const string Save = "save", Edit = "edit", Pin = "pin", Copy = "copy";
+        /// <summary>中止（並べ替えの対象ではない）</summary>
+        public const string Close = "close";
+        public static readonly string[] All = { Save, Edit, Pin, Copy };
+    }
+
     /// <summary>撮影キーの長押しで出す簡易パネルに並べられる項目（ほかに自分のコマンドの "cmd:id"）</summary>
     public static class QuickActions
     {

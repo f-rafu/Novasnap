@@ -222,6 +222,16 @@ namespace Novasnap.UI
                 Sw(Loc.T("capture.snap"), S.SnapRect, v => { S.SnapRect = v; Touch(); sync(); }, Loc.T("capture.snapNote")),
                 Fld(Loc.T("capture.fullScope"), scope));
 
+            var items = IconPicker(Loc.T("select.items"), SelectActions.All, SelectActions.All, () => S.SelectItems, list => S.SelectItems = list,
+                PanelCatalog.SelectLabel, PanelCatalog.SelectTile, list => list.Count > 0, Loc.T("select.itemsNote"));
+            Enable(items, S.AfterSelect == AfterSelects.Menu);
+            var after = Choice(
+                (Loc.T("select.now"), S.AfterSelect == AfterSelects.Now, () => { S.AfterSelect = AfterSelects.Now; Touch(); Enable(items, false); }),
+                (Loc.T("select.menu"), S.AfterSelect == AfterSelects.Menu, () => { S.AfterSelect = AfterSelects.Menu; Touch(); Enable(items, true); }));
+            var note = Notes.Of(Loc.T("select.note"));
+            note.Margin = new Thickness(150, -4, 0, 12);   // 選択肢の列に揃える
+            Group(Loc.T("select.group"), Fld(Loc.T("select.how"), after), note, items);
+
             var position = Choice(new[] { "top", "bottom", "left", "right" }
                 .Select(p => (Loc.T("pos." + p), S.BarPosition == p, (Action)(() => { S.BarPosition = p; Touch(); sync(); }))).ToArray());
             Group(Loc.T("panel.group"),
@@ -245,6 +255,7 @@ namespace Novasnap.UI
                 (Key: "P", Text: Loc.T("guide.pin")),
                 (Key: "Shift", Text: Loc.T("guide.shift")),
                 (Key: "H", Text: Loc.T("guide.hide")),
+                (Key: Loc.T("guide.selectKey"), Text: Loc.T("guide.select")),
                 (Key: Loc.T("guide.arrowsKey"), Text: Loc.T("guide.arrows")),
                 (Key: "Enter", Text: Loc.T("guide.enter")),
                 (Key: Loc.T("guide.cancelKey"), Text: Loc.T("guide.cancel")),

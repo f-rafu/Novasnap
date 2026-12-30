@@ -19,7 +19,7 @@ namespace Novasnap.UI
 {
     /// <summary>
     /// 見た目の確認用。画面外で開いて PNG に保存して終わる（中身は見本。保存・キーの監視はしない）。
-    /// --snapshot out.png --view settings-general|save|capture|toast|command|quick|pin|look / overlay-rect|window|full|free|snap / toast|toast-custom / editor|editor-text|editor-color|editor-shapes|editor-resize|editor-angle / pin / pin-hover|pin-hover-white / pin-menu / pin-turn|pin-turn-menu /settings-drop / drop / quick|quick-drag
+    /// --snapshot out.png --view settings-general|save|capture|toast|command|quick|pin|look / overlay-rect|window|full|free|snap|pin|menu（menu-window|full|free で撮り方） / toast|toast-custom / editor|editor-text|editor-color|editor-shapes|editor-resize|editor-angle / pin / pin-hover|pin-hover-white / pin-menu / pin-turn|pin-turn-menu /settings-drop / drop / quick|quick-drag
     /// pin は --file &lt;画像&gt; でそのファイルを開く（動く GIF は撮る時のコマ）
     /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--bg 背景画像] [--nav top] [--bar bottom|left|right] [--end（設定画面を一番下まで送る）] [--width 窓の幅]
     /// </summary>
@@ -48,6 +48,9 @@ namespace Novasnap.UI
                 // overlay-pin: Shift・切り替えで参考表示にした所
                 bool pin = mode == "pin";
                 if (pin) mode = Modes.Rect;
+                // overlay-menu: 囲んだ後のメニュー
+                bool menu = mode == "menu";
+                if (menu) mode = view.Split('-') is { Length: > 2 } of ? of[2] : Modes.Rect;
                 var cursor = new D.Point(-19380, 470);
                 if (snap)
                 {
@@ -57,7 +60,7 @@ namespace Novasnap.UI
                 }
                 var monitor = new MonitorInfo { Number = 1, Bounds = new D.Rectangle(-20000, 0, 1280, 720), Primary = true };
                 var shot = Sample(monitor.Bounds, snap);
-                w = CaptureOverlay.ForSnapshot(shot, monitor, mode, new D.Point(-19880, 200), cursor, snap, pin);
+                w = CaptureOverlay.ForSnapshot(shot, monitor, mode, new D.Point(-19880, 200), cursor, snap, pin, menu);
             }
             else if (view is "toast" or "toast-custom")
             {

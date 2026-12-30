@@ -37,6 +37,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 `1`〜`4` 撮り方、`S` スナップ、`P` 参考表示（`Shift` を押している間だけでも参考表示）、`H` メニューを隠す・戻す、矢印で 1px、`Enter` で決定、`Esc` / 右クリックで中止。
 撮影画面には説明を出さない。操作の一覧は設定の「撮影」の「撮影中の操作」にある。
 
+### 囲んだ後の操作
+設定の「撮影」の「囲んだ後の操作」で選ぶ。最初は「すぐ撮る」。
+
+- すぐ撮る: 囲むとそのまま撮り、設定の「撮った後にすること」をする
+- メニューで選ぶ: 囲むと範囲の近くにメニューが出て、押した項目を実行する。「保存」`S`（自動で保存がオフでも保存する）/「編集」`E` /「参考」`P`（保存せず画面に貼る）/「コピー」`C`（保存せずクリップボードへ）。`←→` と `Enter` でも選べる。`Esc` / 右クリック / 範囲の外を押すと選び直し、`×` で中止
+- メニューに出す項目と並びは、アイコンをドラッグして変える
+- 参考表示の撮影（`Ctrl+PrtSc`・`P`・`Shift`）、コマンドのキー、全画面・使っている窓をすぐ撮るキーは、メニューを出さない
+
 ### 簡易パネル（長押し）
 撮影のキーを長押し（既定 0.5 秒）すると、カーソルのある画面の隅に出る。ボタンと、画像を落とす所がある。撮った画像には写らない。
 最初は右上に「スクショ実行」「範囲参考表示」「フォルダ」「設定」「クリップ参考」。余白をつかんで動かせる（次に出す時は設定の隅）。
@@ -159,5 +167,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Novasnap/publish.ps1
 ```powershell
 $env:NOVASNAP_ROOT="$env:TEMP\ns_snap"; Novasnap.exe --snapshot out.png --view settings-general
 ```
-`--view` は `settings-<general|keys|capture|quick|save|command|toast|pin|look>` / `quick`・`quick-drag`（簡易パネルと、画像を重ねた所）/ `overlay-<rect|window|full|free|snap|pin>` / `toast` / `toast-custom`（大きい画像・ボタン多め）/ `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `editor-shapes`（吹き出し・番号・モザイクなど）/ `editor-resize`（大きさを指定する窓）/ `editor-angle`（角度を指定する窓）/ `pin-turn`・`pin-turn-menu`（回転・反転を使っている参考表示とメニュー）/ `pin`（`--file <画像>` でそのファイル）/ `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）/ `settings-drop`（設定画面に画像を重ねた所）/ `drop`（落とした後の選択の窓）。
+`--view` は `settings-<general|keys|capture|quick|save|command|toast|pin|look>` / `quick`・`quick-drag`（簡易パネルと、画像を重ねた所）/ `overlay-<rect|window|full|free|snap|pin>`・`overlay-menu`（囲んだ後のメニュー。`overlay-menu-<window|full|free>` で撮り方） / `toast` / `toast-custom`（大きい画像・ボタン多め）/ `editor`（ペン）/ `editor-text`（書いた文字を選んだ所）/ `editor-color`（カラーパネル）/ `editor-shapes`（吹き出し・番号・モザイクなど）/ `editor-resize`（大きさを指定する窓）/ `editor-angle`（角度を指定する窓）/ `pin-turn`・`pin-turn-menu`（回転・反転を使っている参考表示とメニュー）/ `pin`（`--file <画像>` でそのファイル）/ `pin-hover`・`pin-hover-white`（参考表示の右上のボタン。暗い画像・白い画像）/ `pin-menu`（参考表示の右クリックメニュー）/ `settings-drop`（設定画面に画像を重ねた所）/ `drop`（落とした後の選択の窓）。
 ほかに `--lang en` `--light` `--nav top` `--bar bottom` `--end`（設定画面を一番下まで送る） `--width 600`（窓の幅）。

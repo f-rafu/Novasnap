@@ -510,5 +510,22 @@
   "look.imageClear": "外す",
   "look.imageNone": "画像が選ばれていません",
   "look.imageOpacity": "不透明度",
-  "look.imageFailed": "画像を読み込めません"
+  "look.imageFailed": "画像を読み込めません",
+  "select.group": "囲んだ後の操作",
+  "select.how": "操作方法",
+  "select.now": "すぐ撮る",
+  "select.menu": "メニューで選ぶ",
+  "select.note": "「メニューで選ぶ」は、囲んだ後に出る項目を押すと実行します\n参考表示の撮影（Shift・P）とコマンドのキーは、メニューを出さずに実行します\n全画面・使っている窓をすぐ撮るキーでも出ません",
+  "select.items": "メニューの項目",
+  "select.itemsNote": "「保存」は、自動で保存がオフでも保存先に書きます",
+  "select.save": "保存",
+  "select.edit": "編集",
+  "select.pin": "参考",
+  "select.copy": "コピー",
+  "select.saveTip": "保存先に保存します（S）",
+  "select.editTip": "編集画面で開きます（E）",
+  "select.pinTip": "保存せず画面に貼って見ます（P）",
+  "select.copyTip": "保存せずクリップボードへコピーします（C）",
+  "guide.selectKey": "メニュー",
+  "guide.select": "囲んだ後のメニューは、S 保存・E 編集・P 参考・C コピー、←→ と Enter\nEsc / 右クリックや範囲の外を押すと選び直し"
 }

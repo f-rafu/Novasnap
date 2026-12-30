@@ -53,6 +53,19 @@ namespace Novasnap.UI
             return Glyphs.Make(data, size, stroke: 1.6);
         }
 
+        /// <summary>囲んだ後のメニューの項目の名前</summary>
+        public static string SelectLabel(string id) => Loc.T("select." + id);
+
+        public static string SelectGlyph(string id) => id switch
+        {
+            SelectActions.Edit => Glyphs.Pen,
+            SelectActions.Pin => Glyphs.Pin,
+            SelectActions.Copy => Glyphs.Copy,
+            _ => Glyphs.Save,
+        };
+
+        public static StackPanel SelectTile(string id) => Tile(Glyphs.Make(SelectGlyph(id), 18, stroke: 1.6), SelectLabel(id));
+
         /// <summary>通知のボタンの名前（通知に出る文字と同じ）</summary>
         public static string ToastLabel(string id) =>
             App.Settings.Command(ToastActions.CommandId(id)) is { } command ? CommandRunner.NameOf(command) : Loc.T(id switch

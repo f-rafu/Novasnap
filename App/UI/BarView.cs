@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
@@ -11,7 +13,7 @@ using ScreenDataCalc.UI;
 
 namespace Novasnap.UI
 {
-    /// <summary>撮影中の上部メニューの見た目。撮影画面と、設定の「撮影」の見本で同じものを使う</summary>
+    /// <summary>撮影中の上部メニューと、囲んだ後のメニューの見た目。上部メニューは設定の「撮影」の見本でも同じものを使う</summary>
     internal static class BarView
     {
         /// <summary>パネル内のアイコンの線（共通より少し太くして読みやすくする）</summary>
@@ -49,13 +51,54 @@ namespace Novasnap.UI
                 panel.Children.Add(button);
             }
 
-            var bar = new Border { Child = panel, Padding = new Thickness(5), BorderThickness = new Thickness(1) };
+            return Box(panel);
+        }
+
+        /// <summary>帯の下地（角丸・枠・影）</summary>
+        private static Border Box(UIElement content)
+        {
+            var bar = new Border { Child = content, Padding = new Thickness(5), BorderThickness = new Thickness(1) };
             bar.SetResourceReference(Border.BackgroundProperty, "Bg1");
             bar.SetResourceReference(Border.BorderBrushProperty, "Line2");
             bar.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Text");
             bar.CornerRadius = Ui.Radius("RadiusXL");
             bar.Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45 };
             return bar;
+        }
+
+        /// <summary>
+        /// 囲んだ後のメニュー: 大きさ（size があれば）+ 項目 + 中止。名前は設定に関わらず出す。
+        /// 矢印・Tab は帯の中を巡る
+        /// </summary>
+        public static Border Choices(IEnumerable<string> items, string? size, Action<string, ButtonBase> wire)
+        {
+            var ghost = Strong(typeof(Button), "GhostButton");
+            var panel = new StackPanel { Orientation = Orientation.Horizontal };
+            KeyboardNavigation.SetDirectionalNavigation(panel, KeyboardNavigationMode.Cycle);
+            KeyboardNavigation.SetTabNavigation(panel, KeyboardNavigationMode.Cycle);
+            if (size != null)
+                panel.Children.Add(new TextBlock { Text = size, FontSize = 11, Opacity = 0.75, Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+            foreach (var item in items.Append(SelectActions.Close))
+            {
+                var (glyph, label, tip, key) = item switch
+                {
+                    SelectActions.Close => (Glyphs.Close, "", Loc.T("bar.close"), "Esc"),
+                    _ => (PanelCatalog.SelectGlyph(item), PanelCatalog.SelectLabel(item), Loc.T("select." + item + "Tip"), item switch
+                    {
+                        SelectActions.Save => "S",
+                        SelectActions.Edit => "E",
+                        SelectActions.Pin => "P",
+                        _ => "C",
+                    }),
+                };
+                var button = new Button { Style = ghost };
+                // 中止の Esc は「選び直し」なので、キーは出さない
+                Fill(button, glyph, label, item == SelectActions.Close ? "" : key, tip, labels: true);
+                button.Margin = new Thickness(2);
+                wire(item, button);
+                panel.Children.Add(button);
+            }
+            return Box(panel);
         }
 
         /// <summary>
@@ -86,6 +129,13 @@ namespace Novasnap.UI
             };
             bool toggle = Modes.All.Contains(item) || item is BarActions.Snap or BarActions.Pin;
             ButtonBase b = toggle ? new ToggleButton { Style = chip } : new Button { Style = ghost };
+            Fill(b, glyph, label, key, tip, S.BarLabels);
+            return b;
+        }
+
+        /// <summary>ボタンの中身: アイコン + 名前（labels の時）。下にキー（設定で出す時）</summary>
+        private static void Fill(ButtonBase b, string glyph, string label, string key, string tip, bool labels)
+        {
             b.MinWidth = 40;
             b.MinHeight = S.BarKeys ? 46 : 34;
             b.Padding = new Thickness(8, 3, 8, 3);
@@ -93,7 +143,7 @@ namespace Novasnap.UI
 
             var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 18 };
             line.Children.Add(Glyphs.Make(glyph, 16, stroke: IconStroke));
-            if (S.BarLabels && label.Length > 0)
+            if (labels && label.Length > 0)
                 line.Children.Add(new TextBlock { Text = label, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             if (!S.BarKeys) b.Content = line;
             else
@@ -109,7 +159,6 @@ namespace Novasnap.UI
                 b.Content = stack;
             }
             Ui.AutomationName(b, label.Length > 0 ? label : tip);
-            return b;
         }
     }
 }

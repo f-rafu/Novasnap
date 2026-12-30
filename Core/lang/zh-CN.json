@@ -510,5 +510,22 @@
   "look.imageClear": "移除",
   "look.imageNone": "未选择图片",
   "look.imageOpacity": "不透明度",
-  "look.imageFailed": "无法读取图片"
+  "look.imageFailed": "无法读取图片",
+  "select.group": "框选后的操作",
+  "select.how": "操作方式",
+  "select.now": "立即截图",
+  "select.menu": "从菜单选择",
+  "select.note": "“从菜单选择”会在框选后执行你按下的项目\n参考显示的截图（Shift・P）和命令快捷键不显示菜单，直接执行\n全屏和当前窗口的快捷键也不显示菜单",
+  "select.items": "菜单项目",
+  "select.itemsNote": "即使关闭了自动保存，“保存”也会写入保存文件夹",
+  "select.save": "保存",
+  "select.edit": "编辑",
+  "select.pin": "参考",
+  "select.copy": "复制",
+  "select.saveTip": "保存到保存文件夹（S）",
+  "select.editTip": "在编辑器中打开（E）",
+  "select.pinTip": "不保存，贴在屏幕上查看（P）",
+  "select.copyTip": "不保存，复制到剪贴板（C）",
+  "guide.selectKey": "菜单",
+  "guide.select": "框选后的菜单：S 保存、E 编辑、P 参考、C 复制，←→ 和 Enter\n按 Esc、右键或点击范围外可重新框选"
 }

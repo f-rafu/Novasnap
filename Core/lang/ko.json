@@ -510,5 +510,22 @@
   "look.imageClear": "제거",
   "look.imageNone": "선택한 이미지가 없습니다",
   "look.imageOpacity": "불투명도",
-  "look.imageFailed": "이미지를 읽을 수 없습니다"
+  "look.imageFailed": "이미지를 읽을 수 없습니다",
+  "select.group": "영역을 선택한 뒤의 동작",
+  "select.how": "조작 방식",
+  "select.now": "바로 찍기",
+  "select.menu": "메뉴에서 고르기",
+  "select.note": "'메뉴에서 고르기'는 영역을 선택한 뒤 누른 항목을 실행합니다\n참고 표시 촬영(Shift・P)과 명령 단축키는 메뉴 없이 실행합니다\n전체 화면과 현재 창 단축키에서도 메뉴가 나오지 않습니다",
+  "select.items": "메뉴 항목",
+  "select.itemsNote": "자동 저장이 꺼져 있어도 '저장'은 저장 폴더에 씁니다",
+  "select.save": "저장",
+  "select.edit": "편집",
+  "select.pin": "참고",
+  "select.copy": "복사",
+  "select.saveTip": "저장 폴더에 저장합니다(S)",
+  "select.editTip": "편집 화면에서 엽니다(E)",
+  "select.pinTip": "저장하지 않고 화면에 붙여 봅니다(P)",
+  "select.copyTip": "저장하지 않고 클립보드에 복사합니다(C)",
+  "guide.selectKey": "메뉴",
+  "guide.select": "영역 선택 뒤의 메뉴: S 저장, E 편집, P 참고, C 복사, ←→ 와 Enter\nEsc, 오른쪽 클릭 또는 범위 밖을 누르면 다시 선택"
 }
