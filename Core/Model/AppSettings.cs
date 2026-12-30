@@ -206,11 +206,10 @@ namespace Novasnap.Model
         public int AccentHue { get; set; }
         public int AccentSat { get; set; } = 90;
         public int AccentLight { get; set; }
-        /// <summary>設定画面と簡易パネルに重ねる背景の画像。空なら無し</summary>
+        /// <summary>設定画面・簡易パネル・通知の背景の画像。空なら無し</summary>
         public string PanelImage { get; set; } = "";
-        /// <summary>重ねる画像の不透明度（%）。上限は、下の操作が読める所まで</summary>
-        public int PanelImageOpacity { get; set; } = 15;
-        public const int PanelImageOpacityMin = 5, PanelImageOpacityMax = 60;
+        /// <summary>背景画像の不透明度（%）</summary>
+        public int PanelImageOpacity { get; set; } = 40;
         public string UiFont { get; set; } = "";
         public double FontSize { get; set; } = 13;
         /// <summary>設定画面のタブの場所: left / top</summary>
@@ -344,7 +343,7 @@ namespace Novasnap.Model
             }
             if (!Corners.Contains(QuickCorner)) QuickCorner = "tr";
             PanelImage ??= "";
-            PanelImageOpacity = System.Math.Clamp(PanelImageOpacity, PanelImageOpacityMin, PanelImageOpacityMax);
+            PanelImageOpacity = System.Math.Clamp(PanelImageOpacity, 0, 100);
             QuickHoldMs = System.Math.Clamp(QuickHoldMs, 200, 1500);
             if (DropStyle is not ("split" or "ask")) DropStyle = "split";
             if (DropSplit is not ("lr" or "tb")) DropSplit = "lr";

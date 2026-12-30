@@ -47,7 +47,7 @@ namespace Novasnap.UI
             });
             var startup = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             startup.Children.Add(auto);
-            startup.Children.Add(Indented(Ui.Note(Loc.T("general.autostartNote"))));
+            startup.Children.Add(Indented(Notes.Of(Loc.T("general.autostartNote"))));
             startup.Children.Add(Indented(failed));
 
             Group(Loc.T("general.startup"), startup,
@@ -94,7 +94,7 @@ namespace Novasnap.UI
             language.HorizontalAlignment = HorizontalAlignment.Left;
             language.Tag = "language";
 
-            var note = Ui.Note(Loc.T("general.langNote"));
+            var note = Notes.Of(Loc.T("general.langNote"));
             var open = Ui.Btn(Loc.T("general.openLangDir"), Ui.IcFolder, click: () => Shell.OpenFolder(Storage.LangDir));
             Group(Loc.T("general.language"), Fld(Loc.T("general.language"), language), note, Buttons(open));
 
@@ -137,8 +137,8 @@ namespace Novasnap.UI
             foreach (var action in HotkeyActions.All)
                 kids.Add(KeyRow(S.Of(action), Loc.T("keys." + action), action, warnings, () => CheckKeys(warnings)));
             CheckKeys(warnings);
-            kids.Add(Ui.Note(Loc.T("keys.swallowNote")));
-            kids.Add(Ui.Note(Loc.T("keys.adminNote")));
+            kids.Add(Notes.Of(Loc.T("keys.swallowNote")));
+            kids.Add(Notes.Of(Loc.T("keys.adminNote")));
             if (!_snapshot && !HotkeyHook.Running) kids.Add(Warning(Loc.T("keys.hookFailed")));
             Group(Loc.T("keys.group"), kids.ToArray());
         }
@@ -249,7 +249,7 @@ namespace Novasnap.UI
                 (Key: "Enter", Text: Loc.T("guide.enter")),
                 (Key: Loc.T("guide.cancelKey"), Text: Loc.T("guide.cancel")),
             });
-            Group(Loc.T("guide.group"), guide.Select(g => (UIElement)Fld(g.Key, Wrapped(g.Text))).ToArray());
+            Group(Loc.T("guide.group"), guide.Select(g => (UIElement)Fld(g.Key, Wrapped(g.Text), top: true)).ToArray());
         }
 
         /// <summary>画面を模した枠に、今の設定の上部メニューを置いた見本。sync で作り直す</summary>

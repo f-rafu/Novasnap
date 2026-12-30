@@ -28,7 +28,7 @@ namespace Novasnap.UI
                 Enable(options, v);
             }, Loc.T("quick.enableNote"));
             var keys = S.HotkeyCapture.Keys;
-            var key = Ui.Note(keys.Length > 0 ? Loc.T("quick.key", KeyText.Show(keys)) : Loc.T("quick.noKey"));
+            var key = Notes.Of(keys.Length > 0 ? Loc.T("quick.key", KeyText.Show(keys)) : Loc.T("quick.noKey"));
             if (keys.Length == 0) key.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
 
             var corner = Choice(AppSettings.Corners.Select(c => (Loc.T("corner." + c), S.QuickCorner == c, (Action)(() => { S.QuickCorner = c; Touch(); }))).ToArray());
@@ -135,7 +135,7 @@ namespace Novasnap.UI
             Size();
             preview.Show(true);
 
-            Group(Loc.T("drop.group"), Ui.Note(Loc.T("drop.note")), Fld(Loc.T("drop.style"), style), split, Fld(Loc.T("drop.preview"), frame, top: true));
+            Group(Loc.T("drop.group"), Notes.Of(Loc.T("drop.note")), Fld(Loc.T("drop.style"), style), split, Fld(Loc.T("drop.preview"), frame, top: true));
         }
     }
 }

@@ -206,7 +206,7 @@ namespace Novasnap.UI
             root.Children.Add(shownBox);
             root.Children.Add(moreTitle);
             root.Children.Add(moreBox);
-            root.Children.Add(Ui.Note(help));
+            root.Children.Add(Notes.Of(help));
             root.Children.Add(reset);
             Fill();
             return root;

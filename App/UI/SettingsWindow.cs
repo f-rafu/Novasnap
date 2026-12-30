@@ -135,8 +135,8 @@ namespace Novasnap.UI
             root.Children.Add(_scroll);
             // ドロップの表示は全体の上に重ねる
             var layers = new Grid();
+            layers.Children.Add(_backdrop = new Backdrop());   // 中身の下に敷く
             layers.Children.Add(root);
-            layers.Children.Add(_backdrop = new Backdrop());
             layers.Children.Add(_dropHint = new DropOverlay());
             Content = layers;
 
@@ -163,6 +163,7 @@ namespace Novasnap.UI
 
             var bar = new Border { Child = g, Padding = new Thickness(16, 10, 16, 10), BorderThickness = new Thickness(0, 0, 0, 1) };
             bar.SetResourceReference(Border.BorderBrushProperty, "Line");
+            bar.SetResourceReference(Border.BackgroundProperty, "BarBg");
             return bar;
         }
 
@@ -225,6 +226,7 @@ namespace Novasnap.UI
                 box.BorderThickness = new Thickness(0, 0, 0, 1);
             }
             box.SetResourceReference(Border.BorderBrushProperty, "Line");
+            box.SetResourceReference(Border.BackgroundProperty, "BarBg");
             return box;
         }
 
@@ -282,6 +284,7 @@ namespace Novasnap.UI
             sp.Children.Add(t);
             foreach (var k in kids) sp.Children.Add(k);
             var card = Ui.Card(sp, new Thickness(0, 0, 0, 14));
+            card.SetResourceReference(Border.BackgroundProperty, "CardBg");
             card.Padding = new Thickness(18, 16, 18, 10);
             _body.Children.Add(card);
             return card;
@@ -311,7 +314,7 @@ namespace Novasnap.UI
         {
             var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             sp.Children.Add(Ui.Switch(label, value, set));
-            if (note != null) sp.Children.Add(Indented(Ui.Note(note)));
+            if (note != null) sp.Children.Add(Indented(Notes.Of(note)));
             return sp;
         }
 
@@ -353,7 +356,7 @@ namespace Novasnap.UI
 
         private static TextBlock Warning(string text = "")
         {
-            var t = Ui.Note(text);
+            var t = Notes.Of(text);
             t.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
             return t;
         }

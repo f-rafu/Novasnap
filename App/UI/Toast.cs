@@ -276,7 +276,7 @@ namespace Novasnap.UI
                         var dir = System.IO.Path.GetDirectoryName(i.Path) ?? "";
                         var above = System.IO.Path.GetDirectoryName(SavePaths.Root(s).TrimEnd('\\', '/'));
                         if (above != null && dir.StartsWith(above, StringComparison.OrdinalIgnoreCase)) dir = System.IO.Path.GetRelativePath(above, dir);
-                        var where = Ui.Text(dir, "Text3", 11);
+                        var where = Ui.Text(dir, "Text2", 11.5);
                         where.ToolTip = i.Path;
                         texts.Children.Add(where);
                     }
@@ -288,7 +288,7 @@ namespace Novasnap.UI
                     err.TextTrimming = TextTrimming.None;
                     texts.Children.Add(err);
                 }
-                if (i.Image != null && s.ToastShowSize) texts.Children.Add(Ui.Text($"{i.Image.PixelWidth} × {i.Image.PixelHeight}", "Text3", 11, num: true));
+                if (i.Image != null && s.ToastShowSize) texts.Children.Add(Ui.Text($"{i.Image.PixelWidth} × {i.Image.PixelHeight}", "Text2", 11.5, num: true));
             }
 
             var body = new StackPanel { Width = s.ToastWidth };
@@ -303,7 +303,12 @@ namespace Novasnap.UI
             bar.SetResourceReference(Border.BackgroundProperty, _failed ? "Danger" : "Accent");
             body.Children.Add(bar);
 
-            var card = new Border { Child = body, Padding = new Thickness(14, 14, 14, 10), BorderThickness = new Thickness(1) };
+            // 背景画像は、縁まで敷いた上に中身を置く
+            body.Margin = new Thickness(14, 14, 14, 10);
+            var layers = new Grid();
+            layers.Children.Add(new Backdrop(Ui.Radius("RadiusXL")));
+            layers.Children.Add(body);
+            var card = new Border { Child = layers, BorderThickness = new Thickness(1) };
             card.SetResourceReference(Border.BackgroundProperty, "Bg1");
             card.SetResourceReference(Border.BorderBrushProperty, "Line2");
             card.CornerRadius = Ui.Radius("RadiusXL");

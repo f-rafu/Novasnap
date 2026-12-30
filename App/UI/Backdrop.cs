@@ -8,7 +8,7 @@ using System.Windows.Media.Imaging;
 namespace Novasnap.UI
 {
     /// <summary>
-    /// 設定画面・簡易パネルに重ねる背景の画像。中身の上に薄く重ね、クリックは下へ通す。
+    /// 設定画面・簡易パネル・通知の背景の画像。中身の下に敷く。
     /// Border の塗りにして、角の丸みからはみ出さないようにする
     /// </summary>
     internal sealed class Backdrop : Border

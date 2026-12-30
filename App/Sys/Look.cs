@@ -61,6 +61,27 @@ namespace Novasnap.Sys
                 Set("Line2", 0.34, 0.720);
             }
             res["Bg0Color"] = ((SolidColorBrush)res["Bg0"]).Color;
+            Surfaces();
+        }
+
+        /// <summary>
+        /// 設定画面の箱（CardBg）と上の帯・タブ（BarBg）の地の色。
+        /// 背景画像がある時は透かして、下の画像が見えるようにする
+        /// </summary>
+        public static void Surfaces()
+        {
+            if (_tint is not { } s) return;
+            var res = Application.Current.Resources;
+            bool image = s.PanelImage.Length > 0 && s.PanelImageOpacity > 0;
+            void Set(string key, string from, byte alpha)
+            {
+                var c = ((SolidColorBrush)res[from]).Color;
+                var brush = new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B));
+                brush.Freeze();
+                res[key] = brush;
+            }
+            Set("CardBg", "Bg1", image ? (byte)0xB4 : (byte)0xFF);
+            Set("BarBg", "Bg0", image ? (byte)0x99 : (byte)0x00);
         }
 
         public static void Apply(AppSettings s)

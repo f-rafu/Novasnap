@@ -169,14 +169,15 @@ namespace Novasnap.UI
             var body = new StackPanel { Margin = new Thickness(10) };
             body.Children.Add(header);
             if (_items.Children.Count > 0) body.Children.Add(_items);
-            var hint = Ui.Note(Loc.T("quick.drop"));
+            var hint = Notes.Of(Loc.T("quick.drop"));
             hint.TextAlignment = TextAlignment.Center;
+            hint.HorizontalAlignment = HorizontalAlignment.Stretch;
             hint.Margin = new Thickness(2, 6, 2, 0);
             body.Children.Add(hint);
 
             var layers = new Grid();
-            layers.Children.Add(body);
             layers.Children.Add(new Backdrop(Ui.Radius("RadiusXL")));
+            layers.Children.Add(body);
             layers.Children.Add(_drop);
 
             _card = new Border { Child = layers, Width = PanelWidth, BorderThickness = new Thickness(1), CornerRadius = Ui.Radius("RadiusXL") };

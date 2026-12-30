@@ -71,19 +71,26 @@ namespace Novasnap.UI
                 (Loc.T("look.navTop"), S.NavPosition == "top", () => SetNav("top")))));
         }
 
-        /// <summary>設定画面と簡易パネルに重ねる画像と、その不透明度</summary>
+        /// <summary>背景画像と、その上の箱の透け方を合わせる</summary>
+        private void Redraw()
+        {
+            _backdrop.Refresh();
+            Look.Surfaces();
+        }
+
+        /// <summary>設定画面・簡易パネル・通知の背景の画像と、その不透明度</summary>
         private void BuildBackdropGroup()
         {
-            var name = Ui.Note("");
+            var name = Notes.Of("");
             name.SetResourceReference(TextBlock.ForegroundProperty, "Text2");
             var failed = Warning(Loc.T("look.imageFailed"));
             var choose = Ui.Btn(Loc.T("look.imageChoose"), Ui.IcFolder);
             var clear = Ui.Btn(Loc.T("look.imageClear"), style: "GhostButton");
-            var opacity = SliderRow(Loc.T("look.imageOpacity"), AppSettings.PanelImageOpacityMin, AppSettings.PanelImageOpacityMax,
+            var opacity = SliderRow(Loc.T("look.imageOpacity"), 0, 100,
                 S.PanelImageOpacity, new AppSettings().PanelImageOpacity, v =>
                 {
                     S.PanelImageOpacity = v;
-                    _backdrop.Refresh();
+                    Redraw();
                     Touch();
                 });
 
@@ -96,7 +103,7 @@ namespace Novasnap.UI
                 failed.Visibility = set && Backdrop.Load(path) == null ? Visibility.Visible : Visibility.Collapsed;
                 clear.IsEnabled = set;
                 Enable(opacity, set);
-                _backdrop.Refresh();
+                Redraw();
             }
 
             choose.Click += (_, _) =>
@@ -116,7 +123,7 @@ namespace Novasnap.UI
             };
 
             Sync();
-            Group(Loc.T("look.image"), Ui.Note(Loc.T("look.imageNote")), Buttons(choose, clear), name, failed, opacity);
+            Group(Loc.T("look.image"), Notes.Of(Loc.T("look.imageNote")), Buttons(choose, clear), name, failed, opacity);
         }
 
         /// <summary>タブの場所はすぐ組み直す。見ていた位置と、選んだボタンのフォーカスは残す</summary>

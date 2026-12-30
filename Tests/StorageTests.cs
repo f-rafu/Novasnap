@@ -291,10 +291,11 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
-    public void BackgroundImageOpacityStaysReadable()
+    public void BackgroundImageOpacityStaysInRange()
     {
-        var s = new AppSettings { PanelImage = null!, PanelImageOpacity = 100 }.Normalize();
-        Assert.Equal(("", AppSettings.PanelImageOpacityMax), (s.PanelImage, s.PanelImageOpacity));
+        var s = new AppSettings { PanelImage = null!, PanelImageOpacity = 150 }.Normalize();
+        Assert.Equal(("", 100), (s.PanelImage, s.PanelImageOpacity));
+        Assert.Equal(0, new AppSettings { PanelImageOpacity = -5 }.Normalize().PanelImageOpacity);
     }
 
     [Fact]

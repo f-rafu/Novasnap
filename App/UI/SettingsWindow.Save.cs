@@ -28,7 +28,7 @@ namespace Novasnap.UI
 
         private void BuildSave()
         {
-            var preview = Ui.Note("");
+            var preview = Notes.Of("");
             preview.SetResourceReference(TextBlock.ForegroundProperty, "Text2");
             void Preview()
             {
@@ -208,7 +208,7 @@ namespace Novasnap.UI
                 return g;
             }
 
-            table.Children.Add(Ui.Note(Loc.T("save.nameNote")));
+            table.Children.Add(Notes.Of(Loc.T("save.nameNote")));
             var head = Cells(Ui.Text(Loc.T("save.tokenCol"), "Text3", 11), Ui.Text(Loc.T("save.meaningCol"), "Text3", 11), Ui.Text(Loc.T("save.exampleCol"), "Text3", 11));
             head.Margin = new Thickness(9, 0, 9, 3);   // 行の枠と余白の分
             table.Children.Add(head);
@@ -233,7 +233,7 @@ namespace Novasnap.UI
                 };
                 table.Children.Add(row);
             }
-            table.Children.Add(Ui.Note(Loc.T("save.nameRules")));
+            table.Children.Add(Notes.Of(Loc.T("save.nameRules")));
             return table;
         }
 
@@ -254,7 +254,7 @@ namespace Novasnap.UI
                 Fld(Loc.T("notify.position"), CornerPicker(), top: true),
                 SliderRow(Loc.T("notify.margin"), 0, 200, S.ToastMargin, defaults.ToastMargin, v => { S.ToastMargin = v; Touch(); }),
                 SliderRow(Loc.T("notify.seconds"), 0, 60, S.ToastSeconds, defaults.ToastSeconds, v => { S.ToastSeconds = v; Touch(); }),
-                Ui.Note(Loc.T("notify.secondsNote")),
+                Notes.Of(Loc.T("notify.secondsNote")),
                 Sw(Loc.T("notify.capture"), S.ToastCapture, v => { S.ToastCapture = v; Touch(); }),
                 Fld(Loc.T("notify.monitor"), monitor),
                 Buttons(Ui.Btn(Loc.T("notify.test"), click: TestToast)));
@@ -284,7 +284,7 @@ namespace Novasnap.UI
                 Fld(Loc.T("notify.click"), Click(S.ToastClick, v => S.ToastClick = v)),
                 Fld(Loc.T("notify.rightClick"), Click(S.ToastRightClick, v => S.ToastRightClick = v)),
                 Fld(Loc.T("notify.middleClick"), Click(S.ToastMiddleClick, v => S.ToastMiddleClick = v)),
-                Ui.Note(Loc.T("notify.note")),
+                Notes.Of(Loc.T("notify.note")),
                 Buttons(Ui.Btn(Loc.T("notify.test"), click: TestToast)));
             sound = SoundGroup();
             Enable(sound, S.Toast);
@@ -293,7 +293,7 @@ namespace Novasnap.UI
         /// <summary>通知の音。音の選択・音量・試しに出す。自分の音声ファイルの欄は custom の時だけ出す</summary>
         private Border SoundGroup()
         {
-            var fileName = Ui.Note("");
+            var fileName = Notes.Of("");
             fileName.Margin = new Thickness(150, 0, 0, 8);
             fileName.SetResourceReference(TextBlock.ForegroundProperty, "Text2");
             var failed = Warning();
@@ -414,7 +414,7 @@ namespace Novasnap.UI
             Group(Loc.T("pinset.group"),
                 SliderRow(Loc.T("pinset.opacity"), 20, 100, S.PinOpacity, new AppSettings().PinOpacity, v => { S.PinOpacity = v; PinWindow.ApplyOpacity(); Touch(); }),
                 Sw(Loc.T("pinset.border"), S.PinBorder, v => { S.PinBorder = v; PinWindow.ApplyBorder(); Touch(); }),
-                Ui.Note(Loc.T("pinset.help")));
+                Notes.Of(Loc.T("pinset.help")));
 
             Group(Loc.T("pinset.open"), Buttons(
                 Ui.Btn(Loc.T("pinset.fromClipboard"), Ui.IcCopy, click: PinWindow.OpenClipboard),

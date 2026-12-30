@@ -505,7 +505,7 @@
   "quick.capture": "執行擷取",
   "panel.preview": "頂端選單預覽",
   "look.image": "背景圖片",
-  "look.imageNote": "在設定視窗和快捷面板上疊加一層淡淡的圖片。",
+  "look.imageNote": "將圖片鋪在設定視窗、快捷面板和通知的背景上。",
   "look.imageChoose": "選擇圖片…",
   "look.imageClear": "移除",
   "look.imageNone": "未選擇圖片",

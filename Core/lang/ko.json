@@ -505,7 +505,7 @@
   "quick.capture": "스크린샷 실행",
   "panel.preview": "상단 메뉴 미리보기",
   "look.image": "배경 이미지",
-  "look.imageNote": "설정 창과 빠른 패널 위에 이미지를 옅게 겹칩니다.",
+  "look.imageNote": "설정 창, 빠른 패널, 알림의 배경에 이미지를 깝니다.",
   "look.imageChoose": "이미지 선택…",
   "look.imageClear": "제거",
   "look.imageNone": "선택한 이미지가 없습니다",

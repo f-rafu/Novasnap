@@ -92,11 +92,11 @@ namespace Novasnap.UI
 
             Clipboard();
             Flow();
-            Group(Loc.T("after.group"), flow, Ui.Note(Loc.T("after.note")), Fld(Loc.T("after.clipboard"), clipboard));
+            Group(Loc.T("after.group"), flow, Notes.Of(Loc.T("after.note")), Fld(Loc.T("after.clipboard"), clipboard));
 
             var add = Ui.Btn(Loc.T("command.add"), style: "AccentButton", click: () => AddCommand(new UserCommand()));
             var paint = Ui.Btn(Loc.T("command.addPaint"), click: () => AddCommand(new UserCommand { Name = Loc.T("command.paintName"), Program = "mspaint.exe" }));
-            Group(Loc.T("command.group"), Ui.Note(Loc.T("command.help")), Buttons(add, paint));
+            Group(Loc.T("command.group"), Notes.Of(Loc.T("command.help")), Buttons(add, paint));
 
             var warnings = new Dictionary<string, TextBlock>();
             foreach (var command in S.Commands.ToList()) CommandCard(command, warnings, () => Flow(), autoRun);

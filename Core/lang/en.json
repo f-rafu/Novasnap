@@ -505,7 +505,7 @@
   "quick.capture": "Screenshot",
   "panel.preview": "Top menu preview",
   "look.image": "Background image",
-  "look.imageNote": "Lays a faint image over the settings window and the quick panel.",
+  "look.imageNote": "Shows an image behind the settings window, the quick panel and notifications.",
   "look.imageChoose": "Choose image…",
   "look.imageClear": "Remove",
   "look.imageNone": "No image selected",
