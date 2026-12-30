@@ -316,7 +316,7 @@ namespace Novasnap.UI
                 Height = 3, RenderTransform = _left, RenderTransformOrigin = new Point(FromLeft ? 1 : 0, 0.5), Margin = new Thickness(0, 10, 0, 0),
                 Visibility = _life > TimeSpan.Zero ? Visibility.Visible : Visibility.Hidden,
             };
-            bar.SetResourceReference(Border.BackgroundProperty, _failed ? "Danger" : "Accent");
+            bar.SetResourceReference(Border.BackgroundProperty, _failed ? "Danger" : "AccentInk");
             body.Children.Add(bar);
 
             // 背景画像は、縁まで敷いた上に中身を置く

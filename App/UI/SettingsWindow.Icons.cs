@@ -27,7 +27,7 @@ namespace Novasnap.UI
             var shown = new WrapPanel();
             var more = new WrapPanel();
             var marker = new Rectangle { Width = 3, Height = 56, Visibility = Visibility.Collapsed };
-            marker.SetResourceReference(Shape.FillProperty, "Accent");
+            marker.SetResourceReference(Shape.FillProperty, "AccentInk");
             var over = new Canvas { IsHitTestVisible = false };
             over.Children.Add(marker);
             var layers = new Grid { MinHeight = 62 };

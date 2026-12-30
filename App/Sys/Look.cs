@@ -92,6 +92,22 @@ namespace Novasnap.Sys
                 FontSize = s.FontSize, BaseMode = s.BaseMode, AccentHue = s.AccentHue,
             });
             ThemeManager.OverrideAccent(s.AccentHue, s.AccentSat, s.AccentLight);
+            Ink();
+        }
+
+        /// <summary>
+        /// 地の上に直接描くアクセント色（リンク・縁・印）。黄色などは、そのままだと白い地で読めないので濃くする。
+        /// 塗り（ボタン・スイッチの地）は Accent のまま
+        /// </summary>
+        private static void Ink()
+        {
+            var res = Application.Current.Resources;
+            var accent = ((SolidColorBrush)res["Accent"]).Color;
+            var bg = ((SolidColorBrush)res["Bg2"]).Color;
+            var (r, g, b) = Contrast.Readable((accent.R, accent.G, accent.B), (bg.R, bg.G, bg.B), 4.5);
+            var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+            brush.Freeze();
+            res["AccentInk"] = brush;
         }
 
         /// <summary>普通の窓の共通の見た目（背景・文字・タイトルバー・アイコン）。テーマが変われば追いかける</summary>

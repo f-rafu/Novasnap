@@ -51,7 +51,7 @@ namespace Novasnap.UI
         {
             if (zone == null) return;
             zone.SetResourceReference(Border.BackgroundProperty, on ? "AccentSoft" : "Bg1");
-            zone.SetResourceReference(Border.BorderBrushProperty, on ? "Accent" : "Line2");
+            zone.SetResourceReference(Border.BorderBrushProperty, on ? "AccentInk" : "Line2");
         }
 
         private void Build()

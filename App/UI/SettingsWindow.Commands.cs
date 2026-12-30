@@ -234,7 +234,7 @@ namespace Novasnap.UI
                 line.Children.Add(new TextBlock { Text = text, FontSize = 11.5, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
                 var chip = new Border { Child = line, Padding = new Thickness(9, 5, 9, 5), BorderThickness = new Thickness(1), CornerRadius = Ui.Radius("RadiusPill"), Margin = new Thickness(0, 0, 0, 4) };
                 chip.SetResourceReference(Border.BackgroundProperty, accent ? "AccentSoft" : "Bg2");
-                chip.SetResourceReference(Border.BorderBrushProperty, accent ? "Accent" : "Line2");
+                chip.SetResourceReference(Border.BorderBrushProperty, accent ? "AccentInk" : "Line2");
                 panel.Children.Add(chip);
             }
             void Next()

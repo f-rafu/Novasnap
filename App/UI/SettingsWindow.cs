@@ -398,7 +398,7 @@ namespace Novasnap.UI
             box = Ui.IntBox(Math.Clamp(value, min, max), _ =>
             {
                 if (int.TryParse(box.Text, out var v) && v >= min && v <= max && (int)Math.Round(s.Value) != v) s.Value = v;
-            }, min, max, 52);
+            }, min, max, 60);   // 「-180」が切れない幅
             box.LostKeyboardFocus += (_, _) => box.Text = ((int)Math.Round(s.Value)).ToString();
             Ui.AutomationName(box, label);
             s.ValueChanged += (_, _) =>

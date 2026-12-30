@@ -24,7 +24,7 @@ namespace Novasnap.UI
         public static TextBlock Link(string url)
         {
             var link = new Hyperlink(new Run(url));
-            link.SetResourceReference(TextElement.ForegroundProperty, "Accent");
+            link.SetResourceReference(TextElement.ForegroundProperty, "AccentInk");
             link.Click += (_, _) => Shell.OpenSite(url);
             var t = Of("");
             t.Inlines.Add(link);
