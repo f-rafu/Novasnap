@@ -122,9 +122,13 @@ namespace Novasnap.Model
         /// <summary>長押しとみなすまでの時間（ミリ秒）</summary>
         public int QuickHoldMs { get; set; } = 500;
         public static readonly string[] Corners = { "tl", "tr", "bl", "br" };
-        public string QuickCorner { get; set; } = "br";
+        public string QuickCorner { get; set; } = "tr";
         /// <summary>簡易パネルに出すボタン（<see cref="QuickActions"/> と "cmd:id"。並び順）</summary>
         public List<string> QuickItems { get; set; } = QuickActions.Defaults.ToList();
+
+        /// <summary>設定の形の版。古い版の既定のままの値を、読んだ時に新しい既定へ移す</summary>
+        public int Version { get; set; }
+        public const int CurrentVersion = 2;
 
         // ---- 画像のドラッグ＆ドロップ ----
         /// <summary>split = 落とした位置で編集か参考表示 / ask = 落とした後に選ぶ窓</summary>
@@ -202,6 +206,11 @@ namespace Novasnap.Model
         public int AccentHue { get; set; }
         public int AccentSat { get; set; } = 90;
         public int AccentLight { get; set; }
+        /// <summary>設定画面と簡易パネルに重ねる背景の画像。空なら無し</summary>
+        public string PanelImage { get; set; } = "";
+        /// <summary>重ねる画像の不透明度（%）。上限は、下の操作が読める所まで</summary>
+        public int PanelImageOpacity { get; set; } = 15;
+        public const int PanelImageOpacityMin = 5, PanelImageOpacityMax = 60;
         public string UiFont { get; set; } = "";
         public double FontSize { get; set; } = 13;
         /// <summary>設定画面のタブの場所: left / top</summary>
@@ -324,7 +333,18 @@ namespace Novasnap.Model
             EditorFontSize = System.Math.Clamp(EditorFontSize, 10, 96);
             EditorRecentColors = (EditorRecentColors ?? new()).Where(IsColor).Distinct(StringComparer.OrdinalIgnoreCase).Take(RecentColorCount).ToList();
             NormalizeBar();
-            if (!Corners.Contains(QuickCorner)) QuickCorner = "br";
+            if (Version < CurrentVersion)
+            {
+                if (QuickItems != null && QuickItems.SequenceEqual(QuickActions.OldDefaults))
+                {
+                    QuickItems = QuickActions.Defaults.ToList();
+                    if (QuickCorner == "br") QuickCorner = "tr";
+                }
+                Version = CurrentVersion;
+            }
+            if (!Corners.Contains(QuickCorner)) QuickCorner = "tr";
+            PanelImage ??= "";
+            PanelImageOpacity = System.Math.Clamp(PanelImageOpacity, PanelImageOpacityMin, PanelImageOpacityMax);
             QuickHoldMs = System.Math.Clamp(QuickHoldMs, 200, 1500);
             if (DropStyle is not ("split" or "ask")) DropStyle = "split";
             if (DropSplit is not ("lr" or "tb")) DropSplit = "lr";

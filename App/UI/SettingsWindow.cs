@@ -15,23 +15,24 @@ using ScreenDataCalc.UI;
 namespace Novasnap.UI
 {
     /// <summary>
-    /// 設定画面（このアプリの主画面）。一般 / ショートカット / 撮影 / 簡易パネル / 保存 / コマンド / 通知 / 参考表示 / 見た目 の 9 タブ。
+    /// 設定画面（このアプリの主画面）。一般 / 保存 / 撮影 / 通知 / コマンド / 簡易パネル / 参考表示 / カスタム の 8 タブ。
     /// 変えたらその場で反映し、少し遅らせてまとめて保存する（<see cref="App.SettingsChanged"/>）
     /// </summary>
     public sealed partial class SettingsWindow : Window
     {
         private static AppSettings S => App.Settings;
 
-        /// <summary>タブ（名前と、左のナビに出すアイコン）。順番は Ctrl+1〜9 と同じ</summary>
+        /// <summary>タブ（名前と、左のナビに出すアイコン）。順番は Ctrl+1〜8 と同じ</summary>
         private static readonly (string Key, string Glyph)[] Tabs =
         {
-            ("general", "\uE713"), ("keys", "\uE765"), ("capture", "\uE722"), ("quick", "\uE8A0"), ("save", "\uE74E"),
-            ("command", "\uE756"), ("toast", "\uEA8F"), ("pin", "\uE718"), ("look", "\uE790"),
+            ("general", "\uE713"), ("save", "\uE74E"), ("capture", "\uE722"), ("toast", "\uEA8F"),
+            ("command", "\uE756"), ("quick", "\uE8A0"), ("pin", "\uE718"), ("look", "\uE790"),
         };
 
         private readonly bool _snapshot;
         private readonly Dictionary<string, RadioButton> _tabs = new();
         private StackPanel _body = new();
+        private Backdrop _backdrop = null!;
         private ScrollViewer _scroll = new();
         private string _tab = "general";
         private bool _tabLock;
@@ -51,13 +52,6 @@ namespace Novasnap.UI
             Look.Frame(this);
 
             PreviewKeyDown += OnShortcut;
-            // ドロップダウンやキー欄が使った Esc はここまで来ない
-            KeyDown += (_, e) =>
-            {
-                if (e.Key != Key.Escape || e.Handled) return;
-                e.Handled = true;
-                Close();
-            };
             Loaded += (_, _) => FocusTab();
             Closed += (_, _) => _closed = true;
             Sound.Loaded += OnSoundLoaded;
@@ -105,7 +99,7 @@ namespace Novasnap.UI
             if (mods != ModifierKeys.Control) return;
             int n = e.Key >= Key.D1 && e.Key <= Key.D9 ? e.Key - Key.D1
                 : e.Key >= Key.NumPad1 && e.Key <= Key.NumPad9 ? e.Key - Key.NumPad1 : -1;
-            if (n < 0) return;
+            if (n < 0 || n >= Tabs.Length) return;
             e.Handled = true;
             ShowTab(Tabs[n].Key);
         }
@@ -142,6 +136,7 @@ namespace Novasnap.UI
             // ドロップの表示は全体の上に重ねる
             var layers = new Grid();
             layers.Children.Add(root);
+            layers.Children.Add(_backdrop = new Backdrop());
             layers.Children.Add(_dropHint = new DropOverlay());
             Content = layers;
 
@@ -254,7 +249,6 @@ namespace Novasnap.UI
             _soundSync = null;
             switch (_tab)
             {
-                case "keys": BuildKeys(); break;
                 case "capture": BuildCapture(); break;
                 case "quick": BuildQuick(); break;
                 case "save": BuildSave(); break;

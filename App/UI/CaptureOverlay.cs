@@ -565,9 +565,6 @@ namespace Novasnap.UI
                 Closed += (_, _) => _o.End(null);
             }
 
-            /// <summary>パネル内のアイコンの線（共通より少し太くして読みやすくする）</summary>
-            private const double IconStroke = 1.8;
-
             public void ShowBar(bool show)
             {
                 if (_bar == null || show == (_bar.Visibility == Visibility.Visible)) return;
@@ -576,59 +573,11 @@ namespace Novasnap.UI
                 else Ui.FadeIn(_bar, 0);
             }
 
-            /// <summary>
-            /// パネル用の濃いスタイル: 元の見た目のまま、文字を Text・少し太めにする。
-            /// スタイルで当てるので、選択中などのトリガーはそのまま効く
-            /// </summary>
-            private Style Strong(Type type, string basedOn)
-            {
-                var style = new Style(type, (Style)FindResource(basedOn));
-                style.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension("Text")));
-                style.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Medium));
-                return style;
-            }
-
             private FrameworkElement BuildBar()
             {
-                bool side = S.BarPosition is "left" or "right";
-                var chip = Strong(typeof(ToggleButton), "ChipToggle");
-                var ghost = Strong(typeof(Button), "GhostButton");
-                var panel = new StackPanel { Orientation = side ? Orientation.Vertical : Orientation.Horizontal };
-
-                void Gap()
-                {
-                    var line = new Rectangle { Margin = side ? new Thickness(4, 6, 4, 6) : new Thickness(8, 4, 8, 4) };
-                    if (side) line.Height = 1; else line.Width = 1;
-                    line.SetResourceReference(Shape.FillProperty, "Line2");
-                    panel.Children.Add(line);
-                }
-                void Add(FrameworkElement e)
-                {
-                    e.Margin = new Thickness(2);
-                    if (side) e.HorizontalAlignment = HorizontalAlignment.Stretch;
-                    panel.Children.Add(e);
-                }
-
-                // まとまり（撮り方 / 切り替え / ほか）が変わる所に区切りを入れる。中止は常に最後
-                int number = 1, group = -1;
-                foreach (var item in S.BarItems.Append(BarActions.Close))
-                {
-                    int g = Modes.All.Contains(item) ? 0 : item is BarActions.Snap or BarActions.Pin ? 1 : 2;
-                    if (group >= 0 && g != group) Gap();
-                    group = g;
-                    Add(BarButton(item, Modes.All.Contains(item) ? number++ : 0, chip, ghost));
-                }
-
-                _bar = new Border
-                {
-                    Child = panel, Padding = new Thickness(5), BorderThickness = new Thickness(1), Cursor = Cursors.Arrow,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                };
-                _bar.SetResourceReference(Border.BackgroundProperty, "Bg1");
-                _bar.SetResourceReference(Border.BorderBrushProperty, "Line2");
-                _bar.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Text");
-                _bar.CornerRadius = Ui.Radius("RadiusXL");
-                _bar.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45 };
+                _bar = BarView.Build(Wire);
+                _bar.Cursor = Cursors.Arrow;
+                _bar.HorizontalAlignment = HorizontalAlignment.Center;
                 // パネルの上の操作は、範囲選びにしない
                 _bar.MouseLeftButtonDown += (_, e) => e.Handled = true;
                 _bar.MouseLeftButtonUp += (_, e) => e.Handled = true;
@@ -636,7 +585,7 @@ namespace Novasnap.UI
                 _bar.MouseLeave += (_, _) => _o.Update();
 
                 _bar.Margin = new Thickness(16);
-                if (side)
+                if (S.BarPosition is "left" or "right")
                 {
                     _bar.HorizontalAlignment = S.BarPosition == "left" ? HorizontalAlignment.Left : HorizontalAlignment.Right;
                     _bar.VerticalAlignment = VerticalAlignment.Center;
@@ -652,47 +601,9 @@ namespace Novasnap.UI
                 return _bar;
             }
 
-            /// <summary>上部メニューのボタン 1 つ。number は撮り方の数字キー</summary>
-            private ButtonBase BarButton(string item, int number, Style chip, Style ghost)
+            /// <summary>上部メニューのボタンに動作を付ける</summary>
+            private void Wire(string item, ButtonBase b)
             {
-                var (glyph, label, tip, key) = item switch
-                {
-                    BarActions.Snap => (Glyphs.Snap, Loc.T("bar.snap"), Loc.T("bar.snapTip"), "S"),
-                    BarActions.Pin => (Glyphs.Pin, Loc.T("bar.pin"), Loc.T("bar.pinTip"), "P / Shift"),
-                    BarActions.Hide => (Glyphs.Hide, Loc.T("bar.hide"), Loc.T("bar.hideTip"), "H"),
-                    BarActions.Folder => (Glyphs.Folder, Loc.T("bar.folder"), Loc.T("bar.folderTip"), ""),
-                    BarActions.Settings => (Glyphs.Settings, Loc.T("bar.settings"), Loc.T("bar.settingsTip"), ""),
-                    BarActions.Clip => (Glyphs.Clipboard, Loc.T("bar.clip"), Loc.T("bar.clipTip"), ""),
-                    BarActions.Close => (Glyphs.Close, "", Loc.T("bar.close"), "Esc"),
-                    _ => (Glyphs.OfMode(item), Loc.T("mode." + item), $"{Loc.T("mode." + item)}（{number}）", number.ToString()),
-                };
-                bool toggle = Modes.All.Contains(item) || item is BarActions.Snap or BarActions.Pin;
-                ButtonBase b = toggle ? new ToggleButton { Style = chip } : new Button { Style = ghost };
-                b.MinWidth = 40;
-                b.MinHeight = S.BarKeys ? 46 : 34;
-                b.Padding = new Thickness(8, 3, 8, 3);
-                b.ToolTip = tip;
-
-                var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 18 };
-                line.Children.Add(Glyphs.Make(glyph, 16, stroke: IconStroke));
-                if (S.BarLabels && label.Length > 0)
-                    line.Children.Add(new TextBlock { Text = label, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
-                if (!S.BarKeys) b.Content = line;
-                else
-                {
-                    var stack = new StackPanel();
-                    stack.Children.Add(line);
-                    // キーの無いボタンも同じ高さにして、アイコンの位置を揃える
-                    var hint = new TextBlock
-                    {
-                        Text = key.Length > 0 ? key : " ", FontSize = 9.5, Opacity = 0.65, Margin = new Thickness(0, 3, 0, 0),
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                    };
-                    stack.Children.Add(hint);
-                    b.Content = stack;
-                }
-                Ui.AutomationName(b, label.Length > 0 ? label : tip);
-
                 if (Modes.All.Contains(item))
                 {
                     _modeButtons[item] = (ToggleButton)b;
@@ -720,7 +631,6 @@ namespace Novasnap.UI
                         default: _o.End(null); break;
                     }
                 };
-                return b;
             }
 
             public void SyncBar(string mode, bool pin)

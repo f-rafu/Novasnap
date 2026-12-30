@@ -11,7 +11,7 @@ using ScreenDataCalc.UI;
 
 namespace Novasnap.UI
 {
-    /// <summary>上部メニュー・簡易パネルの項目を、アイコンの並びで出し入れ・並べ替える部品</summary>
+    /// <summary>上部メニュー・簡易パネル・通知のボタンの項目を、アイコンの並びで出し入れ・並べ替える部品</summary>
     public sealed partial class SettingsWindow
     {
         private const string DragFormat = "Novasnap.PanelItem";
@@ -22,7 +22,7 @@ namespace Novasnap.UI
         /// allowed が false になる変更はしない
         /// </summary>
         private StackPanel IconPicker(string title, IReadOnlyList<string> all, IReadOnlyList<string> defaults, Func<List<string>> get, Action<List<string>> set,
-            bool quick, Func<List<string>, bool> allowed, string help)
+            Func<string, string> name, Func<string, FrameworkElement> tile, Func<List<string>, bool> allowed, string help)
         {
             var shown = new WrapPanel();
             var more = new WrapPanel();
@@ -99,10 +99,10 @@ namespace Novasnap.UI
 
             Grid Chip(string id, bool on)
             {
-                var label = PanelCatalog.Label(id, quick);
+                var label = name(id);
                 var main = new Button
                 {
-                    Content = PanelCatalog.Tile(id, quick), Width = 72, Height = 56, Padding = new Thickness(3),
+                    Content = tile(id), Width = 72, Height = 56, Padding = new Thickness(3),
                     ToolTip = label, Opacity = on ? 1 : 0.7,
                 };
                 Ui.AutomationName(main, on ? label : label + ": " + Loc.T("panel.add"));

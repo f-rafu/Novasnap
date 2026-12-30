@@ -271,7 +271,6 @@ namespace Novasnap.UI
                 Buttons(Ui.Btn(Loc.T("notify.test"), click: TestToast)));
 
             var commands = S.Commands.Select(c => (ToastActions.Command(c.Id), CommandRunner.NameOf(c))).ToList();
-            var buttons = ToastActions.Buttons.Select(id => (id, Loc.T("action." + id))).Concat(commands).ToList();
             var clicks = ToastActions.Clicks.Select(id => (id, Loc.T("action." + id))).Concat(commands).ToList();
             ComboBox Click(string value, Action<string> set)
             {
@@ -280,7 +279,8 @@ namespace Novasnap.UI
                 return combo;
             }
             Group(Loc.T("notify.actions"),
-                Fld(Loc.T("notify.buttons"), OrderList(buttons, () => S.ToastButtons, list => S.ToastButtons = list, 0, Loc.T("notify.buttonsNote")), top: true),
+                IconPicker(Loc.T("notify.buttons"), ToastActions.Buttons.Concat(S.Commands.Select(c => ToastActions.Command(c.Id))).ToList(), ToastActions.DefaultButtons,
+                    () => S.ToastButtons, list => S.ToastButtons = list, PanelCatalog.ToastLabel, PanelCatalog.ToastTile, _ => true, Loc.T("notify.buttonsNote")),
                 Fld(Loc.T("notify.click"), Click(S.ToastClick, v => S.ToastClick = v)),
                 Fld(Loc.T("notify.rightClick"), Click(S.ToastRightClick, v => S.ToastRightClick = v)),
                 Fld(Loc.T("notify.middleClick"), Click(S.ToastMiddleClick, v => S.ToastMiddleClick = v)),

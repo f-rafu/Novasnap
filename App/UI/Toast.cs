@@ -109,8 +109,8 @@ namespace Novasnap.UI
             _info = info;
             _failed = failed;
             var s = App.Settings;
-            // 知らせは短すぎると読めないので、6 秒は出す
-            int seconds = (failed || message != null) && s.ToastSeconds > 0 ? Math.Max(6, s.ToastSeconds) : s.ToastSeconds;
+            // 失敗の知らせは短すぎると読めないので、6 秒は出す。ほかは設定の秒数のとおり
+            int seconds = failed && s.ToastSeconds > 0 ? Math.Max(6, s.ToastSeconds) : s.ToastSeconds;
             _life = TimeSpan.FromSeconds(seconds);
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -382,20 +382,6 @@ namespace Novasnap.UI
             };
         }
 
-        private static string Label(string id) =>
-            App.Settings.Command(ToastActions.CommandId(id)) is { } command ? CommandRunner.NameOf(command) : Loc.T(id switch
-            {
-                ToastActions.Folder => "toast.folder",
-                ToastActions.Edit => "toast.edit",
-                ToastActions.Open => "toast.open",
-                ToastActions.Copy => "toast.copy",
-                ToastActions.CopyPath => "toast.copyPath",
-                ToastActions.Pin => "toast.pin",
-                ToastActions.Ocr => "toast.ocr",
-                ToastActions.Delete => "toast.delete",
-                _ => "toast.close",
-            });
-
         private bool Possible(string id) => id switch
         {
             ToastActions.Close => true,
@@ -414,7 +400,7 @@ namespace Novasnap.UI
             var grid = new UniformGrid { Columns = columns, Margin = new Thickness(-3, 7, -3, -3) };
             foreach (var id in ids)
             {
-                var label = Label(id);
+                var label = PanelCatalog.ToastLabel(id);
                 var b = Ui.Btn("", style: id == ToastActions.Edit ? "AccentButton" : "", tip: label, click: () => Do(id));
                 b.Content = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis };
                 Ui.AutomationName(b, label);

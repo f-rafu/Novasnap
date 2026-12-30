@@ -19,9 +19,9 @@ namespace Novasnap.UI
 {
     /// <summary>
     /// 見た目の確認用。画面外で開いて PNG に保存して終わる（中身は見本。保存・キーの監視はしない）。
-    /// --snapshot out.png --view settings-general|keys|capture|quick|save|command|toast|pin|look / overlay-rect|window|full|free|snap / toast|toast-custom / editor|editor-text|editor-color|editor-shapes|editor-resize|editor-angle / pin / pin-hover|pin-hover-white / pin-menu / pin-turn|pin-turn-menu /settings-drop / drop / quick|quick-drag
+    /// --snapshot out.png --view settings-general|save|capture|toast|command|quick|pin|look / overlay-rect|window|full|free|snap / toast|toast-custom / editor|editor-text|editor-color|editor-shapes|editor-resize|editor-angle / pin / pin-hover|pin-hover-white / pin-menu / pin-turn|pin-turn-menu /settings-drop / drop / quick|quick-drag
     /// pin は --file &lt;画像&gt; でそのファイルを開く（動く GIF は撮る時のコマ）
-    /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--nav top] [--bar bottom|left|right] [--end（設定画面を一番下まで送る）] [--width 窓の幅]
+    /// [--lang ja|en|zh-CN|zh-TW|ko] [--light] [--bg 背景画像] [--nav top] [--bar bottom|left|right] [--end（設定画面を一番下まで送る）] [--width 窓の幅]
     /// </summary>
     internal static class Snapshot
     {
@@ -34,6 +34,7 @@ namespace Novasnap.UI
             s.Language = Arg("--lang", s.Language);
             if (Array.IndexOf(args, "--light") >= 0) s.BaseMode = "light";
             s.NavPosition = Arg("--nav", s.NavPosition);
+            s.PanelImage = Arg("--bg", s.PanelImage);
             s.BarPosition = Arg("--bar", s.BarPosition);
             App.ApplyLanguage();
 

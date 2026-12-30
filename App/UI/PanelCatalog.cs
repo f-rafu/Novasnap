@@ -18,6 +18,7 @@ namespace Novasnap.UI
                 BarActions.Snap => Loc.T("bar.snap"),
                 BarActions.Pin => Loc.T(quick ? "quick.pin" : "bar.pin"),
                 BarActions.Hide => Loc.T("bar.hide"),
+                QuickActions.Capture => Loc.T("quick.capture"),
                 QuickActions.EditFile => Loc.T("quick.editFile"),
                 QuickActions.PinFile => Loc.T("quick.pinFile"),
                 BarActions.Clip => Loc.T(quick ? "quick.clip" : "bar.clip"),
@@ -41,6 +42,7 @@ namespace Novasnap.UI
                 BarActions.Snap => Glyphs.Snap,
                 BarActions.Pin => Glyphs.Pin,
                 BarActions.Hide => Glyphs.Hide,
+                QuickActions.Capture => Glyphs.Camera,
                 QuickActions.EditFile => Glyphs.Pen,
                 QuickActions.PinFile => Glyphs.Picture,
                 BarActions.Clip => Glyphs.Clipboard,
@@ -51,16 +53,51 @@ namespace Novasnap.UI
             return Glyphs.Make(data, size, stroke: 1.6);
         }
 
-        /// <summary>上にアイコン、下に名前を置いた中身</summary>
-        public static StackPanel Tile(string id, bool quick, double iconSize = 18)
+        /// <summary>通知のボタンの名前（通知に出る文字と同じ）</summary>
+        public static string ToastLabel(string id) =>
+            App.Settings.Command(ToastActions.CommandId(id)) is { } command ? CommandRunner.NameOf(command) : Loc.T(id switch
+            {
+                ToastActions.Folder => "toast.folder",
+                ToastActions.Edit => "toast.edit",
+                ToastActions.Open => "toast.open",
+                ToastActions.Copy => "toast.copy",
+                ToastActions.CopyPath => "toast.copyPath",
+                ToastActions.Pin => "toast.pin",
+                ToastActions.Ocr => "toast.ocr",
+                ToastActions.Delete => "toast.delete",
+                _ => "toast.close",
+            });
+
+        /// <summary>通知のボタンの、アイコンと名前を置いた中身</summary>
+        public static StackPanel ToastTile(string id)
         {
-            var icon = Icon(id, iconSize);
+            var data = id switch
+            {
+                ToastActions.Close => Glyphs.Close,
+                ToastActions.Folder => Glyphs.Folder,
+                ToastActions.Edit => Glyphs.Pen,
+                ToastActions.Open => Glyphs.Open,
+                ToastActions.Copy => Glyphs.Copy,
+                ToastActions.CopyPath => Glyphs.CopyPath,
+                ToastActions.Pin => Glyphs.Pin,
+                ToastActions.Ocr => Glyphs.Ocr,
+                ToastActions.Delete => Glyphs.Trash,
+                _ => null,
+            };
+            return Tile(data == null ? Icon(id, 18) : Glyphs.Make(data, 18, stroke: 1.6), ToastLabel(id));
+        }
+
+        /// <summary>上にアイコン、下に名前を置いた中身</summary>
+        public static StackPanel Tile(string id, bool quick, double iconSize = 18) => Tile(Icon(id, iconSize), Label(id, quick));
+
+        private static StackPanel Tile(FrameworkElement icon, string label)
+        {
             icon.HorizontalAlignment = HorizontalAlignment.Center;
             var panel = new StackPanel();
             panel.Children.Add(icon);
             panel.Children.Add(new TextBlock
             {
-                Text = Label(id, quick), FontSize = 10.5, Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+                Text = label, FontSize = 10.5, Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis,
                 HorizontalAlignment = HorizontalAlignment.Center,
             });
             return panel;

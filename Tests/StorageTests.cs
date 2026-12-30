@@ -225,7 +225,7 @@ public sealed class StorageTests : IDisposable
         }.Normalize();
 
         Assert.Equal(new[] { "free", "rect" }, s.BarModes);
-        Assert.Equal(("br", 200), (s.QuickCorner, s.QuickHoldMs));
+        Assert.Equal(("tr", 200), (s.QuickCorner, s.QuickHoldMs));
         Assert.Equal(new[] { "folder" }, s.QuickItems);
         Assert.Equal(("split", "lr", "edit", 80), (s.DropStyle, s.DropSplit, s.DropFirst, s.DropRatio));
         Assert.Equal(Modes.Rect, s.DefaultMode);
@@ -272,6 +272,29 @@ public sealed class StorageTests : IDisposable
         var path = _dir.File("saved.json");
         Storage.Save(off, path);
         Assert.DoesNotContain("ToastThumbnail", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void UntouchedQuickPanelMovesToTheNewDefaultsOnce()
+    {
+        var old = new AppSettings { QuickItems = QuickActions.OldDefaults.ToList(), QuickCorner = "br" }.Normalize();
+        Assert.Equal(new[] { "capture", "pin", "folder", "settings", "clip" }, old.QuickItems);
+        Assert.Equal(("tr", AppSettings.CurrentVersion), (old.QuickCorner, old.Version));
+
+        // 自分で並べ替えた人の値と、移した後で元に戻した値は変えない
+        var mine = new AppSettings { QuickItems = new() { "folder" }, QuickCorner = "br" }.Normalize();
+        Assert.Equal((1, "br"), (mine.QuickItems.Count, mine.QuickCorner));
+        old.QuickItems = QuickActions.OldDefaults.ToList();
+        old.QuickCorner = "br";
+        old.Normalize();
+        Assert.Equal((QuickActions.OldDefaults.Length, "br"), (old.QuickItems.Count, old.QuickCorner));
+    }
+
+    [Fact]
+    public void BackgroundImageOpacityStaysReadable()
+    {
+        var s = new AppSettings { PanelImage = null!, PanelImageOpacity = 100 }.Normalize();
+        Assert.Equal(("", AppSettings.PanelImageOpacityMax), (s.PanelImage, s.PanelImageOpacity));
     }
 
     [Fact]

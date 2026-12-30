@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -9,13 +10,14 @@ using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using Novasnap.Model;
 using Novasnap.Sys;
 using ScreenDataCalc.UI;
 
 namespace Novasnap.UI
 {
-    /// <summary>見た目のタブ（テーマ・アクセント色・フォント・タブの場所）</summary>
+    /// <summary>カスタムのタブ（テーマ・アクセント色・背景画像・フォント・タブの場所）</summary>
     public sealed partial class SettingsWindow
     {
         /// <summary>テーマが変わったら敷き直すスライダーの帯</summary>
@@ -46,6 +48,8 @@ namespace Novasnap.UI
                 SliderRow(Loc.T("look.lightness"), -20, 20, S.AccentLight, defaults.AccentLight, v => { S.AccentLight = v; ApplyLook(); },
                     () => Strip(Accent(S.AccentHue, S.AccentSat, -20), Accent(S.AccentHue, S.AccentSat, 20))));
 
+            BuildBackdropGroup();
+
             var sample = new Border { Padding = new Thickness(14, 10, 14, 10), BorderThickness = new Thickness(1), Margin = new Thickness(0, 4, 0, 8) };
             sample.SetResourceReference(Border.CornerRadiusProperty, "RadiusL");
             sample.SetResourceReference(Border.BackgroundProperty, "Bg0");
@@ -65,6 +69,54 @@ namespace Novasnap.UI
             Group(Loc.T("look.layout"), Fld(Loc.T("look.nav"), Choice(
                 (Loc.T("look.navLeft"), S.NavPosition != "top", () => SetNav("left")),
                 (Loc.T("look.navTop"), S.NavPosition == "top", () => SetNav("top")))));
+        }
+
+        /// <summary>設定画面と簡易パネルに重ねる画像と、その不透明度</summary>
+        private void BuildBackdropGroup()
+        {
+            var name = Ui.Note("");
+            name.SetResourceReference(TextBlock.ForegroundProperty, "Text2");
+            var failed = Warning(Loc.T("look.imageFailed"));
+            var choose = Ui.Btn(Loc.T("look.imageChoose"), Ui.IcFolder);
+            var clear = Ui.Btn(Loc.T("look.imageClear"), style: "GhostButton");
+            var opacity = SliderRow(Loc.T("look.imageOpacity"), AppSettings.PanelImageOpacityMin, AppSettings.PanelImageOpacityMax,
+                S.PanelImageOpacity, new AppSettings().PanelImageOpacity, v =>
+                {
+                    S.PanelImageOpacity = v;
+                    _backdrop.Refresh();
+                    Touch();
+                });
+
+            void Sync()
+            {
+                var path = S.PanelImage;
+                bool set = path.Length > 0;
+                name.Text = set ? Path.GetFileName(path) : Loc.T("look.imageNone");
+                name.ToolTip = set ? path : null;
+                failed.Visibility = set && Backdrop.Load(path) == null ? Visibility.Visible : Visibility.Collapsed;
+                clear.IsEnabled = set;
+                Enable(opacity, set);
+                _backdrop.Refresh();
+            }
+
+            choose.Click += (_, _) =>
+            {
+                var d = new OpenFileDialog { Title = Loc.T("dialog.openImage"), Filter = Loc.T("dialog.images") + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff", AddToRecent = false };
+                if (d.ShowDialog(this) != true) return;
+                S.PanelImage = d.FileName;
+                Touch();
+                Sync();
+            };
+            clear.Click += (_, _) =>
+            {
+                S.PanelImage = "";
+                Touch();
+                Sync();
+                choose.Focus();   // 解除のボタンは押せなくなるので、隣へ
+            };
+
+            Sync();
+            Group(Loc.T("look.image"), Ui.Note(Loc.T("look.imageNote")), Buttons(choose, clear), name, failed, opacity);
         }
 
         /// <summary>タブの場所はすぐ組み直す。見ていた位置と、選んだボタンのフォーカスは残す</summary>

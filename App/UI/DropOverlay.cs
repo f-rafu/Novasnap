@@ -93,9 +93,11 @@ namespace Novasnap.UI
 
             Border Zone(string glyph, string label, int index)
             {
+                // 小さい窓で上下に分ける時は、1 段が低いので、アイコンと文字を横に並べて余白も詰める
+                bool flat = _small && vertical;
                 var zone = new Border
                 {
-                    Child = Words(glyph, label, null), BorderThickness = new Thickness(2), Margin = new Thickness(_small ? 4 : 10),
+                    Child = Words(glyph, label, null, flat), BorderThickness = new Thickness(2), Margin = flat ? new Thickness(4, 2, 4, 2) : new Thickness(_small ? 4 : 10),
                     CornerRadius = Ui.Radius("RadiusXL"),
                 };
                 Paint(zone, false);
@@ -108,15 +110,20 @@ namespace Novasnap.UI
             _pin = Zone(Glyphs.Pin, Loc.T("bar.pin"), editFirst ? 1 : 0);
         }
 
-        private StackPanel Words(string? glyph, string title, string? sub)
+        private StackPanel Words(string? glyph, string title, string? sub, bool flat = false)
         {
-            var panel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(_small ? 10 : 24) };
+            var panel = new StackPanel
+            {
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Margin = flat ? new Thickness(6, 0, 6, 0) : new Thickness(_small ? 10 : 24),
+                Orientation = flat ? Orientation.Horizontal : Orientation.Vertical,
+            };
             if (glyph != null)
             {
-                var icon = Glyphs.Make(glyph, _small ? 20 : 36);
+                var icon = Glyphs.Make(glyph, flat ? 14 : _small ? 20 : 36);
                 icon.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Text");
                 icon.HorizontalAlignment = HorizontalAlignment.Center;
-                icon.Margin = new Thickness(0, 0, 0, _small ? 4 : 10);
+                icon.Margin = flat ? new Thickness(0, 0, 8, 0) : new Thickness(0, 0, 0, _small ? 4 : 10);
                 panel.Children.Add(icon);
             }
             var t = Ui.Text(title, "Text", _small ? 13 : 18, bold: true);

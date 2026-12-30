@@ -56,7 +56,9 @@ namespace Novasnap.UI
             RotateLeft = "M2.5,8 A5.5,5.5 0 1 0 4.1,4.1 M3.8,1.5 V4.4 H6.7",
             FlipH = "M8,2 V3.5 M8,6 V7.5 M8,10 V11.5 M8,13.5 V14 M5.5,4 L1.5,12 H5.5 Z M10.5,4 L14.5,12 H10.5 Z",
             FlipV = "M2,8 H3.5 M6,8 H7.5 M10,8 H11.5 M13.5,8 H14 M4,5.5 L12,1.5 V5.5 Z M4,10.5 L12,14.5 V10.5 Z",
-            Check = "M3,8.5 L6.5,12 L13,4.5";
+            Check = "M3,8.5 L6.5,12 L13,4.5",
+            Open = "M7,3 H3 V13 H13 V9 M9,2 H14 V7 M14,2 L8,8",
+            CopyPath = "M5,5 H13 V14 H5 Z M3,11 V2 H11 M9,8 L8,11.5 M10.5,11.5 H11";
 
         /// <summary>撮り方のアイコン</summary>
         public static string OfMode(string mode) => mode switch

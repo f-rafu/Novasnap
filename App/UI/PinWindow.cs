@@ -101,7 +101,7 @@ namespace Novasnap.UI
             // コピーした GIF ファイルは、画像ではなくファイルとしてクリップボードに入っている
             if (ImageIo.GifFileFromClipboard() is { } file) OpenOrToast(file);
             else if (ImageIo.FromClipboard() is { } image) Open(image);
-            else Toast.Error(Loc.T("pin.noImage"));
+            else Toast.Info(Loc.T("pin.noImage"));   // 失敗ではないので、赤くしない
         }
 
         public static void OpenFile()

@@ -25,6 +25,8 @@ namespace Novasnap.UI
         {
             var flow = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
             var clipboard = new ContentControl { Focusable = false };
+            // コマンドごとの「撮った後に自動で実行」のスイッチ
+            var autoRun = new Dictionary<string, CheckBox>();
 
             void Clipboard() => clipboard.Content = Choice(
                 (Loc.T("after.clipImage"), S.CopyToClipboard && S.ClipboardKind != "path", () => { S.CopyToClipboard = true; S.ClipboardKind = "image"; Touch(); Flow(); }),
@@ -36,7 +38,7 @@ namespace Novasnap.UI
             {
                 flow.Children.Clear();
                 var nodes = new List<ToggleButton>();
-                void Node(FrameworkElement icon, string title, string state, bool on, Action click, string tip)
+                void Node(FrameworkElement icon, string title, string state, bool on, Action? click, string tip)
                 {
                     // 折り返しても矢印が次の段に付いて行くように、矢印と段をひとまとめにする
                     var step = new StackPanel { Orientation = Orientation.Horizontal };
@@ -50,7 +52,8 @@ namespace Novasnap.UI
                     var node = FlowNode(icon, title, state, on);
                     node.ToolTip = tip;
                     Ui.AutomationName(node, $"{title}: {state}");
-                    node.Click += (_, _) =>
+                    if (click == null) (node.IsHitTestVisible, node.Focusable) = (false, false);   // 切り替えられない段
+                    else node.Click += (_, _) =>
                     {
                         node.IsChecked = on;   // 見た目は組み直しで合わせる
                         click();
@@ -68,18 +71,20 @@ namespace Novasnap.UI
                     Dispatcher.BeginInvoke(new Action(() => Flow(at)));
                 }
 
-                Node(Glyphs.Make(Glyphs.Camera, 20), Loc.T("flow.capture"), Loc.T("flow.start"), true, () => ShowTab("capture"), Loc.T("flow.openTab", Loc.T("tab.capture")));
-                Node(Glyphs.Make(Glyphs.Save, 20), Loc.T("flow.save"), OnOff(S.AutoSave), S.AutoSave, () => ShowTab("save"), Loc.T("flow.openTab", Loc.T("tab.save")));
+                Node(Glyphs.Make(Glyphs.Camera, 20), Loc.T("flow.capture"), Loc.T("flow.start"), true, null, Loc.T("flow.capture"));
+                Node(Glyphs.Make(Glyphs.Save, 20), Loc.T("flow.save"), OnOff(S.AutoSave), S.AutoSave, () => Flip(() => S.AutoSave = !S.AutoSave), Loc.T("save.auto"));
                 Node(Glyphs.Make(Glyphs.Clipboard, 20), Loc.T("flow.clip"),
                     !S.CopyToClipboard ? Loc.T("flow.off") : Loc.T(S.ClipboardKind == "path" ? "after.clipPath" : "after.clipImage"), S.CopyToClipboard,
                     () => Flip(() => { S.CopyToClipboard = !S.CopyToClipboard; Clipboard(); }), Loc.T("after.clipboard"));
-                Node(Glyphs.Make(Glyphs.Bell, 20), Loc.T("flow.toast"), OnOff(S.Toast), S.Toast, () => ShowTab("toast"), Loc.T("flow.openTab", Loc.T("tab.toast")));
+                Node(Glyphs.Make(Glyphs.Bell, 20), Loc.T("flow.toast"), OnOff(S.Toast), S.Toast, () => Flip(() => S.Toast = !S.Toast), Loc.T("notify.enable"));
                 Node(Glyphs.Make(Glyphs.Pen, 20), Loc.T("flow.edit"), OnOff(S.AfterEdit), S.AfterEdit, () => Flip(() => S.AfterEdit = !S.AfterEdit), Loc.T("after.edit"));
                 Node(Glyphs.Make(Glyphs.Pin, 20), Loc.T("flow.pin"), OnOff(S.AfterPin), S.AfterPin, () => Flip(() => S.AfterPin = !S.AfterPin), Loc.T("after.pin"));
                 Node(Glyphs.Make(Glyphs.Folder, 20), Loc.T("flow.folder"), OnOff(S.AfterFolder), S.AfterFolder, () => Flip(() => S.AfterFolder = !S.AfterFolder), Loc.T("after.folder"));
-                foreach (var c in S.Commands.Where(c => c.AfterCapture))
-                    Node(PanelCatalog.Icon(ToastActions.Command(c.Id), 20), CommandRunner.NameOf(c), Loc.T("command.auto"), true,
-                        () => OpenCommand(c.Id), Loc.T("command.afterCapture"));
+                // コマンドは、オフにした後でも戻せるように全部並べる
+                foreach (var c in S.Commands)
+                    Node(PanelCatalog.Icon(ToastActions.Command(c.Id), 20), CommandRunner.NameOf(c), c.AfterCapture ? Loc.T("command.auto") : Loc.T("flow.off"), c.AfterCapture,
+                        // 下の欄のスイッチを切り替えて、設定と表示をまとめて合わせる
+                        () => Flip(() => { if (autoRun.TryGetValue(c.Id, out var sw)) sw.IsChecked = !c.AfterCapture; }), Loc.T("command.afterCapture"));
 
                 if (focus >= 0 && focus < nodes.Count)
                     Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => Keyboard.Focus(nodes[focus])));
@@ -94,7 +99,7 @@ namespace Novasnap.UI
             Group(Loc.T("command.group"), Ui.Note(Loc.T("command.help")), Buttons(add, paint));
 
             var warnings = new Dictionary<string, TextBlock>();
-            foreach (var command in S.Commands.ToList()) CommandCard(command, warnings, () => Flow());
+            foreach (var command in S.Commands.ToList()) CommandCard(command, warnings, () => Flow(), autoRun);
             CheckKeys(warnings);
         }
 
@@ -127,7 +132,7 @@ namespace Novasnap.UI
             });
         }
 
-        private void CommandCard(UserCommand c, Dictionary<string, TextBlock> warnings, Action flow)
+        private void CommandCard(UserCommand c, Dictionary<string, TextBlock> warnings, Action flow, Dictionary<string, CheckBox> autoRun)
         {
             TextBlock title = null!;
             var summary = new WrapPanel();
@@ -162,6 +167,9 @@ namespace Novasnap.UI
                 c.Capture == k,
                 (Action)(() => { c.Capture = k; Touch(); Sync(); }))).ToArray());
 
+            var after = Sw(Loc.T("command.afterCapture"), c.AfterCapture, v => { c.AfterCapture = v; Touch(); Sync(); });
+            autoRun[c.Id] = (CheckBox)after.Children[0];
+
             var test = Ui.Btn(Loc.T("command.test"), click: () => TestCommand(c));
             var delete = Ui.Btn(Loc.T("command.delete"), style: "DangerButton", click: () => RemoveCommand(c));
 
@@ -171,7 +179,7 @@ namespace Novasnap.UI
                 Fld(Loc.T("command.name"), name),
                 Fld(Loc.T("command.program"), pick),
                 Fld(Loc.T("command.args"), args),
-                Sw(Loc.T("command.afterCapture"), c.AfterCapture, v => { c.AfterCapture = v; Touch(); Sync(); }),
+                after,
                 Sw(Loc.T("command.hidden"), c.Hidden, v => { c.Hidden = v; Touch(); Sync(); }),
                 Sw(Loc.T("command.output"), c.CopyOutput, v => { c.CopyOutput = v; Touch(); Sync(); }),
                 KeyRow(c.Hotkey, Loc.T("command.key"), ToastActions.Command(c.Id), warnings, () => { CheckKeys(warnings); Summary(summary, c); }),

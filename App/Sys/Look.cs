@@ -23,8 +23,49 @@ namespace Novasnap.Sys
             _ => "Segoe UI Variable Text, Segoe UI",
         };
 
+        private static AppSettings? _tint;
+
+        // どの窓よりも先に登録して、タイトルバーが色を読む前に塗り替える
+        static Look() => ThemeManager.Changed += Tint;
+
+        /// <summary>背景と線の色に、アクセント色を少し混ぜる（鮮やかさ 0 なら無彩色）</summary>
+        private static void Tint()
+        {
+            if (_tint is not { } s) return;
+            var res = Application.Current.Resources;
+            double hue = ThemeManager.BaseHue + s.AccentHue, k = s.AccentSat / 100.0;
+            void Set(string key, double sat, double light)
+            {
+                var brush = new SolidColorBrush(ThemeManager.Hsl(hue, sat * k, light));
+                brush.Freeze();
+                res[key] = brush;
+            }
+            if (ThemeManager.IsDark)
+            {
+                Set("Bg0", 0.30, 0.115);
+                Set("Bg1", 0.28, 0.150);
+                Set("Bg2", 0.27, 0.195);
+                Set("Bg3", 0.29, 0.255);
+                Set("CanvasBg", 0.24, 0.095);
+                Set("Line", 0.24, 0.240);
+                Set("Line2", 0.26, 0.345);
+            }
+            else
+            {
+                Set("Bg0", 0.60, 0.945);
+                Set("Bg1", 0.70, 0.982);
+                Set("Bg2", 0.52, 0.915);
+                Set("Bg3", 0.50, 0.865);
+                Set("CanvasBg", 0.50, 0.930);
+                Set("Line", 0.40, 0.840);
+                Set("Line2", 0.34, 0.720);
+            }
+            res["Bg0Color"] = ((SolidColorBrush)res["Bg0"]).Color;
+        }
+
         public static void Apply(AppSettings s)
         {
+            _tint = s;
             ThemeManager.Apply(new Sdc
             {
                 UiFont = string.IsNullOrWhiteSpace(s.UiFont) ? FontFor(Loc.Code) : s.UiFont,

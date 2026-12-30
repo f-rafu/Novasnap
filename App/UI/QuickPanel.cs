@@ -7,7 +7,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Novasnap.Model;
@@ -20,8 +19,8 @@ using WF = System.Windows.Forms;
 namespace Novasnap.UI
 {
     /// <summary>
-    /// 撮影キーの長押しで画面の隅に出す簡易パネル。設定した項目のボタンと、画像を落とす所。
-    /// Esc・×・もう一度長押しで閉じる。ボタンを使う・画像を落とすと閉じる
+    /// 撮影キーの長押しで画面の隅に出す簡易パネル。設定した項目のボタンが並び、どこに画像を落としてもよい。
+    /// 余白をつかんで動かせる。Esc・×・もう一度長押しで閉じる。ボタンを使う・画像を落とすと閉じる
     /// </summary>
     public sealed class QuickPanel : Window
     {
@@ -35,7 +34,10 @@ namespace Novasnap.UI
         private readonly DropOverlay _drop = new(small: true);
         private readonly DispatcherTimer _dropHide = new() { Interval = TimeSpan.FromMilliseconds(100) };
         private readonly WrapPanel _items = new();
+        private Border _card = null!;
         private bool _offscreen;
+        /// <summary>手で動かした後は、隅に戻さない</summary>
+        private bool _moved;
 
         public static void Toggle()
         {
@@ -100,6 +102,9 @@ namespace Novasnap.UI
             DragLeave += (_, _) => _dropHide.Start();
             Drop += OnDrop;
 
+            // 出す画面の中央で大きさを測ってから隅へ移すので、移し終わるまでは見せない（中央に一瞬出ないように）
+            Opacity = 0;
+
             SourceInitialized += (_, _) =>
             {
                 var h = new WindowInteropHelper(this).Handle;
@@ -112,7 +117,12 @@ namespace Novasnap.UI
                 var a = Area();
                 Native.SetWindowPos(h, Native.HWND_TOPMOST, a.X + a.Width / 2, a.Y + a.Height / 2, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
             };
-            ContentRendered += (_, _) => Place();
+            ContentRendered += (_, _) =>
+            {
+                Place();
+                Opacity = 1;
+                Ui.FadeIn(_card, S.QuickCorner is "tl" or "tr" ? -10 : 10);
+            };
             SizeChanged += (_, _) => Place();
         }
 
@@ -125,7 +135,7 @@ namespace Novasnap.UI
         private void Place()
         {
             var h = new WindowInteropHelper(this).Handle;
-            if (h == IntPtr.Zero || _offscreen) return;
+            if (h == IntPtr.Zero || _offscreen || _moved) return;
             var a = _area ??= Area();
             var dpi = VisualTreeHelper.GetDpi(this);
             int w = (int)Math.Ceiling(ActualWidth * dpi.DpiScaleX), ht = (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY);
@@ -149,7 +159,7 @@ namespace Novasnap.UI
                 b.Content = PanelCatalog.Tile(item, quick: true);
                 b.Width = 68;
                 b.Height = 56;
-                b.Padding = new Thickness(3);
+                b.Padding = new Thickness(1, 3, 1, 3);
                 b.Margin = new Thickness(2);
                 b.ToolTip = PanelCatalog.Label(item, quick: true);
                 Ui.AutomationName(b, PanelCatalog.Label(item, quick: true));
@@ -159,37 +169,29 @@ namespace Novasnap.UI
             var body = new StackPanel { Margin = new Thickness(10) };
             body.Children.Add(header);
             if (_items.Children.Count > 0) body.Children.Add(_items);
-            body.Children.Add(DropArea());
+            var hint = Ui.Note(Loc.T("quick.drop"));
+            hint.TextAlignment = TextAlignment.Center;
+            hint.Margin = new Thickness(2, 6, 2, 0);
+            body.Children.Add(hint);
 
             var layers = new Grid();
             layers.Children.Add(body);
+            layers.Children.Add(new Backdrop(Ui.Radius("RadiusXL")));
             layers.Children.Add(_drop);
 
-            var card = new Border { Child = layers, Width = PanelWidth, BorderThickness = new Thickness(1), CornerRadius = Ui.Radius("RadiusXL") };
-            card.SetResourceReference(Border.BackgroundProperty, "Bg1");
-            card.SetResourceReference(Border.BorderBrushProperty, "Line2");
-            card.Effect = new DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.45 };
-            var outer = new Border { Child = card, Padding = new Thickness(Edge) };
-            Loaded += (_, _) => Ui.FadeIn(card, S.QuickCorner is "tl" or "tr" ? -10 : 10);
-            return outer;
-        }
-
-        /// <summary>画像を落とす所の案内</summary>
-        private static FrameworkElement DropArea()
-        {
-            var frame = new Rectangle { StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 3 }, RadiusX = 6, RadiusY = 6 };
-            frame.SetResourceReference(Shape.StrokeProperty, "Line2");
-            var icon = Glyphs.Make(Glyphs.Picture, 16);
-            icon.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Text2");
-            var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            line.Children.Add(icon);
-            var text = Ui.Text(Loc.T("quick.drop"), "Text2", 12);
-            text.Margin = new Thickness(8, 0, 0, 0);
-            line.Children.Add(text);
-            var area = new Grid { Height = 52, Margin = new Thickness(2, 8, 2, 0) };
-            area.Children.Add(frame);
-            area.Children.Add(line);
-            return area;
+            _card = new Border { Child = layers, Width = PanelWidth, BorderThickness = new Thickness(1), CornerRadius = Ui.Radius("RadiusXL") };
+            _card.SetResourceReference(Border.BackgroundProperty, "Bg1");
+            _card.SetResourceReference(Border.BorderBrushProperty, "Line2");
+            _card.Effect = new DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.45 };
+            // ボタンは自分でクリックを受け取るので、ここへ来るのは余白
+            _card.MouseLeftButtonDown += (_, e) =>
+            {
+                e.Handled = true;
+                double left = Left, top = Top;
+                DragMove();
+                if (Left != left || Top != top) _moved = true;
+            };
+            return new Border { Child = _card, Padding = new Thickness(Edge) };
         }
 
         private void FocusFirst()
@@ -253,6 +255,7 @@ namespace Novasnap.UI
                 await Task.Delay(150);
                 await (item switch
                 {
+                    QuickActions.Capture => CaptureFlow.Start(HotkeyActions.Capture),
                     Modes.Full => CaptureFlow.Start(HotkeyActions.Full),
                     QuickActions.Pin => CaptureFlow.Start(HotkeyActions.Pin),
                     _ when Modes.All.Contains(item) => CaptureFlow.Start(HotkeyActions.Capture, item),

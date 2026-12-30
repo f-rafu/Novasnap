@@ -14,7 +14,7 @@ using AutoStart = AnyTranslate.Sys.AutoStart;
 
 namespace Novasnap.UI
 {
-    /// <summary>一般・ショートカット・撮影の各タブ</summary>
+    /// <summary>一般（ショートカットを含む）・撮影の各タブ</summary>
     public sealed partial class SettingsWindow
     {
         // =====================================================================
@@ -52,6 +52,8 @@ namespace Novasnap.UI
 
             Group(Loc.T("general.startup"), startup,
                 Sw(Loc.T("general.closeToTray"), S.CloseToTray, v => { S.CloseToTray = v; Touch(); }, Loc.T("general.closeToTrayNote")));
+
+            BuildKeys();
 
             var menuFailed = Warning();
             menuFailed.Visibility = Visibility.Collapsed;
@@ -125,7 +127,7 @@ namespace Novasnap.UI
         }
 
         // =====================================================================
-        // ショートカット
+        // ショートカット（一般のタブの中）
         // =====================================================================
 
         private void BuildKeys()
@@ -209,24 +211,27 @@ namespace Novasnap.UI
 
         private void BuildCapture()
         {
-            var modes = Choice(Modes.All.Select(m => (Loc.T("mode." + m), S.DefaultMode == m, (Action)(() => { S.DefaultMode = m; Touch(); }))).ToArray());
+            var (preview, sync) = BarPreview();
+            var modes = Choice(Modes.All.Select(m => (Loc.T("mode." + m), S.DefaultMode == m, (Action)(() => { S.DefaultMode = m; Touch(); sync(); }))).ToArray());
             var scope = Choice(
                 (Loc.T("capture.fullAll"), S.FullScope != "cursor", () => { S.FullScope = "all"; Touch(); }),
                 (Loc.T("capture.fullCursor"), S.FullScope == "cursor", () => { S.FullScope = "cursor"; Touch(); }));
             Group(Loc.T("capture.how"),
                 Fld(Loc.T("capture.defaultMode"), modes),
-                Sw(Loc.T("capture.remember"), S.RememberMode, v => { S.RememberMode = v; Touch(); }),
-                Sw(Loc.T("capture.snap"), S.SnapRect, v => { S.SnapRect = v; Touch(); }, Loc.T("capture.snapNote")),
+                Sw(Loc.T("capture.remember"), S.RememberMode, v => { S.RememberMode = v; Touch(); sync(); }),
+                Sw(Loc.T("capture.snap"), S.SnapRect, v => { S.SnapRect = v; Touch(); sync(); }, Loc.T("capture.snapNote")),
                 Fld(Loc.T("capture.fullScope"), scope));
 
             var position = Choice(new[] { "top", "bottom", "left", "right" }
-                .Select(p => (Loc.T("pos." + p), S.BarPosition == p, (Action)(() => { S.BarPosition = p; Touch(); }))).ToArray());
+                .Select(p => (Loc.T("pos." + p), S.BarPosition == p, (Action)(() => { S.BarPosition = p; Touch(); sync(); }))).ToArray());
             Group(Loc.T("panel.group"),
+                preview,
                 Fld(Loc.T("panel.position"), position),
-                IconPicker(Loc.T("panel.items"), BarActions.All, BarActions.Defaults, () => S.BarItems, list => S.BarItems = list,
-                    quick: false, list => list.Any(Modes.All.Contains), Loc.T("panel.itemsNote")),
-                Sw(Loc.T("panel.labels"), S.BarLabels, v => { S.BarLabels = v; Touch(); }),
-                Sw(Loc.T("panel.keys"), S.BarKeys, v => { S.BarKeys = v; Touch(); }),
+                IconPicker(Loc.T("panel.items"), BarActions.All, BarActions.Defaults, () => S.BarItems, list => { S.BarItems = list; sync(); },
+                    id => PanelCatalog.Label(id, quick: false), id => PanelCatalog.Tile(id, quick: false),
+                    list => list.Any(Modes.All.Contains), Loc.T("panel.itemsNote")),
+                Sw(Loc.T("panel.labels"), S.BarLabels, v => { S.BarLabels = v; Touch(); sync(); }),
+                Sw(Loc.T("panel.keys"), S.BarKeys, v => { S.BarKeys = v; Touch(); sync(); }),
                 Sw(Loc.T("panel.guides"), S.ShowGuides, v => { S.ShowGuides = v; Touch(); }),
                 Sw(Loc.T("panel.size"), S.ShowSize, v => { S.ShowSize = v; Touch(); }),
                 Sw(Loc.T("panel.magnifier"), S.ShowMagnifier, v => { S.ShowMagnifier = v; Touch(); }),
@@ -247,95 +252,44 @@ namespace Novasnap.UI
             Group(Loc.T("guide.group"), guide.Select(g => (UIElement)Fld(g.Key, Wrapped(g.Text))).ToArray());
         }
 
+        /// <summary>画面を模した枠に、今の設定の上部メニューを置いた見本。sync で作り直す</summary>
+        private static (Border Frame, Action Sync) BarPreview()
+        {
+            var frame = new Border { BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 12), IsHitTestVisible = false, Focusable = false };
+            frame.SetResourceReference(Border.CornerRadiusProperty, "RadiusL");
+            frame.SetResourceReference(Border.BackgroundProperty, "CanvasBg");
+            frame.SetResourceReference(Border.BorderBrushProperty, "Line2");
+            Ui.AutomationName(frame, Loc.T("panel.preview"));
+            void Sync()
+            {
+                var mode = S.RememberMode ? S.LastMode : S.DefaultMode;
+                var bar = BarView.Build((item, b) =>
+                {
+                    b.Focusable = false;
+                    if (b is System.Windows.Controls.Primitives.ToggleButton t) t.IsChecked = item == mode || item == BarActions.Snap && S.SnapRect;
+                    if (item == BarActions.Snap && mode != Modes.Rect) b.Opacity = 0.4;
+                });
+                bool side = S.BarPosition is "left" or "right";
+                // 入り切らない時は縮める
+                var box = new Viewbox
+                {
+                    Child = bar, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(10),
+                    HorizontalAlignment = S.BarPosition == "left" ? HorizontalAlignment.Left : S.BarPosition == "right" ? HorizontalAlignment.Right : HorizontalAlignment.Center,
+                    VerticalAlignment = S.BarPosition == "top" ? VerticalAlignment.Top : S.BarPosition == "bottom" ? VerticalAlignment.Bottom : VerticalAlignment.Center,
+                };
+                frame.Height = side ? 380 : 100;
+                frame.Child = box;
+            }
+            Sync();
+            return (frame, Sync);
+        }
+
         private static TextBlock Wrapped(string text)
         {
             var t = Ui.Text(text);
             t.TextWrapping = TextWrapping.Wrap;
             t.TextTrimming = TextTrimming.None;
             return t;
-        }
-
-        /// <summary>
-        /// 出し入れと並べ替えの一覧（通知のボタン）。出すものが get の順で先に、出さないものは下に並ぶ。
-        /// min は残さないといけない数
-        /// </summary>
-        private static StackPanel OrderList(IReadOnlyList<(string Id, string Label)> all, Func<List<string>> get, Action<List<string>> set, int min, string help)
-        {
-            var box = new StackPanel();
-            var rows = new StackPanel();
-            box.Children.Add(rows);
-            box.Children.Add(Ui.Note(help));
-
-            // focus: 組み直した後に戻る項目。part: 0 = スイッチ / -1 = 上へ / 1 = 下へ
-            void Fill(string? focus = null, int part = 0)
-            {
-                rows.Children.Clear();
-                var shown = get();
-                foreach (var id in shown.Concat(all.Select(a => a.Id).Except(shown)).ToList())
-                {
-                    int i = shown.IndexOf(id);
-                    var name = all.FirstOrDefault(a => a.Id == id).Label;
-                    if (name == null) continue;
-
-                    CheckBox sw = null!;
-                    sw = Ui.Switch(name, i >= 0, on =>
-                    {
-                        var list = get().ToList();
-                        if (on == list.Contains(id)) return;
-                        if (!on && list.Count <= min)
-                        {
-                            sw.IsChecked = true;   // これ以上は減らせない
-                            Ui.Shake(sw);
-                            return;
-                        }
-                        if (on) list.Add(id); else list.Remove(id);
-                        set(list);
-                        Touch();
-                        Dispatcher.CurrentDispatcher.BeginInvoke(new Action(() => Fill(id, 0)));
-                    });
-                    sw.HorizontalAlignment = HorizontalAlignment.Left;
-
-                    void Move(int d)
-                    {
-                        var list = get().ToList();
-                        int from = list.IndexOf(id), to = from + d;
-                        if (from < 0 || to < 0 || to >= list.Count) return;
-                        (list[from], list[to]) = (list[to], list[from]);
-                        set(list);
-                        Touch();
-                        Dispatcher.CurrentDispatcher.BeginInvoke(new Action(() => Fill(id, d)));
-                    }
-                    var up = Ui.IconBtn(Ui.IcUp, Loc.T("common.up"), () => Move(-1));
-                    var down = Ui.IconBtn(Ui.IcDown, Loc.T("common.down"), () => Move(1));
-                    up.IsEnabled = i > 0;
-                    down.IsEnabled = i >= 0 && i < shown.Count - 1;
-                    Ui.AutomationName(up, name + ": " + Loc.T("common.up"));
-                    Ui.AutomationName(down, name + ": " + Loc.T("common.down"));
-
-                    var g = new Grid { Margin = new Thickness(0, 0, 0, 4), Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
-                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    g.Children.Add(sw);
-                    Grid.SetColumn(up, 1);
-                    g.Children.Add(up);
-                    Grid.SetColumn(down, 2);
-                    g.Children.Add(down);
-                    rows.Children.Add(g);
-
-                    if (id != focus) continue;
-                    // 端まで動かして矢印が押せなくなったら、反対の矢印へ
-                    Control target = part switch
-                    {
-                        < 0 => up.IsEnabled ? up : down,
-                        > 0 => down.IsEnabled ? down : up,
-                        _ => sw,
-                    };
-                    Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => Keyboard.Focus(target)));
-                }
-            }
-            Fill();
-            return box;
         }
     }
 }
